@@ -9,6 +9,8 @@
 - **시드니 조회**: CloudFormation/Lambda/DynamoDB/API Gateway/SSM/S3(리전 한정)/Amplify **모두 조회 성공**.
 - **실제 배포**: 시드니에 **Mock 모드로 `sam deploy` 성공**(스택 `closeller-mvp`, 상태 UPDATE_COMPLETE).
 - **검증**: `/uploads` 엔드포인트 **HTTP 200** 정상 응답 확인(Presigned POST 발급). 전체 E2E(업로드→S3 저장→검색) **검증 성공**.
+- **프론트엔드 배포 완료**: Amplify Hosting에 배포 → 접속 URL **https://main.dmcrfb1faombu.amplifyapp.com** (실제 CLOSELLER 앱 서빙 확인).
+- **CORS**: 백엔드 AllowedOrigin을 Amplify 도메인으로 좁힘(preflight OPTIONS 204, ACAO=Amplify URL 확인).
 - 유료 전환·관리자 권한 무조건 추가 **안 함**. 무료 플랜 + 크레딧 $120 범위 내.
 
 ## 1. 계정 상태
@@ -72,8 +74,14 @@
 - 외부 비용(SerpApi)은 Mock 모드라 현재 0.
 - 크레딧 $120 범위 내, 유료 전환·관리자 권한 추가 안 함.
 
-## 7. 남은 단계
+## 7. 진행 상태 / 남은 단계
 
-1. 전체 E2E(업로드→검색) 최종 확인 및 결과 기록
-2. 프론트 `.env`의 `VITE_API_BASE_URL`에 배포 API URL 반영 → Amplify 배포(접속 URL 확보)
-3. (후속) SerpApi Key를 시드니 SSM에 등록하고 `UseMockSearch=false`로 실연동 전환
+완료:
+1. [x] 백엔드 `sam deploy`(시드니, Mock 모드)
+2. [x] 전체 E2E(업로드→S3 204→검색 MOCK 5건) 검증
+3. [x] 프론트 Amplify 배포 → 접속 URL 확보(https://main.dmcrfb1faombu.amplifyapp.com)
+4. [x] CORS를 Amplify 도메인으로 좁힘
+
+남은(후속) 단계:
+5. [ ] 브라우저에서 업로드→크롭→검색→결과 UI 흐름 육안 확인
+6. [ ] (실연동) SerpApi Key를 시드니 SSM에 등록하고 `UseMockSearch=false`로 전환 → 실제 상품 검색
