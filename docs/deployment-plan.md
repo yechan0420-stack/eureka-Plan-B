@@ -51,7 +51,7 @@ CloudFormation 스택 1개(`sam deploy`)로 아래를 생성한다. 상시 과�
 
 - 배포 실행 IAM: CloudFormation, S3, DynamoDB, Lambda, API Gateway, IAM(역할 생성), Logs, SSM 읽기 — 모두 ap-southeast-2에서 허용 확인됨(S3는 리전 한정).
 - SerpApi Key: `aws ssm put-parameter`로 SecureString 등록 필요(사용자가 직접, 리전 ap-southeast-2). Mock 모드면 생략 가능.
-- 프론트 Amplify 호스팅: 별도 확인 필요(이전 서울 조회에서 amplify는 차단됐었음 → ap-southeast-2에서 재확인 대상).
+- 프론트 Amplify 호스팅: ap-southeast-2에서 list-apps 조회 성공 확인됨(서울은 차단, 시드니는 허용).
 
 ## 5. 무료 이용 범위 / 비용
 
@@ -64,7 +64,7 @@ CloudFormation 스택 1개(`sam deploy`)로 아래를 생성한다. 상시 과�
 1. (선택) SerpApi Key를 ap-southeast-2 SSM에 등록
 2. `sam deploy --guided --region ap-southeast-2` (스택 생성)
 3. 출력된 API URL을 프론트 `.env`의 `VITE_API_BASE_URL`에 반영
-4. 프론트 호스팅(Amplify 또는 대안) 배포 — ap-southeast-2 가용성 확인 후
+4. 프론트 Amplify 호스팅 배포 (ap-southeast-2, 가용성 확인 완료)
 5. 배포 URL에서 업로드→크롭→검색→결과 전체 흐름 확인
 
 **주의**: 2~5단계는 AWS 자원 생성/비용 발생 작업이므로 사용자 승인 후에만 실행한다(Req 23.1).
