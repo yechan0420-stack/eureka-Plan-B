@@ -8,7 +8,7 @@
 - **리전**: 서울(ap-northeast-2)은 조직 SCP로 차단 → **지정 프로젝트 리전 시드니(ap-southeast-2)로 전환**.
 - **시드니 조회**: CloudFormation/Lambda/DynamoDB/API Gateway/SSM/S3(리전 한정)/Amplify **모두 조회 성공**.
 - **실제 배포**: 시드니에 **Mock 모드로 `sam deploy` 성공**(스택 `closeller-mvp`, 상태 UPDATE_COMPLETE).
-- **검증**: `/uploads` 엔드포인트 **HTTP 200** 정상 응답 확인(Presigned POST 발급). 전체 E2E(업로드→검색) 검증 진행 중.
+- **검증**: `/uploads` 엔드포인트 **HTTP 200** 정상 응답 확인(Presigned POST 발급). 전체 E2E(업로드→S3 저장→검색) **검증 성공**.
 - 유료 전환·관리자 권한 무조건 추가 **안 함**. 무료 플랜 + 크레딧 $120 범위 내.
 
 ## 1. 계정 상태
@@ -54,7 +54,11 @@
 검증:
 - `POST /uploads` → **HTTP 200**, Presigned POST 정상 발급 확인.
 - 초기 3초 타임아웃(콜드스타트) 발견 → Lambda 타임아웃 10초로 조정, S3 클라이언트에 리전·SigV4 명시 후 해결.
-- 전체 E2E(업로드→S3 직접 업로드→검색 Mock) 최종 검증 진행 중.
+- **전체 E2E(업로드→S3 직접 업로드→검색 Mock) 검증 성공**:
+  - `POST /uploads` → 200, objectKey 발급
+  - presigned POST로 S3 직접 업로드 → **HTTP 204(저장 성공)**
+  - `POST /search` → `source=MOCK, count=5, cached=false` (검증→해시→캐시→정규화 파이프라인 정상)
+  - 즉 "업로드→S3 저장→Lambda 처리→결과 반환" 전체 흐름이 실제 AWS에서 라이브 동작 확인.
 
 ## 5. Mock vs 실제 AWS 연동 구분
 
