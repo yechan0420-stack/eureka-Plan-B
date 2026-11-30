@@ -20,7 +20,7 @@
 - [x] 1. 프로젝트 스캐폴딩과 공통 설정
   - 리포지토리 폴더 구조 생성: `frontend/`, `backend/`, `docs/`, 루트에 `template.yaml`, `amplify.yml`, `.env.example`, `.gitignore`, `README.md`
   - `.gitignore`에 `.env`, `node_modules/`, `.aws-sam/`, `__pycache__/`, `*.pyc`, `.pytest_cache/` 포함 (Req 21.3)
-  - `.env.example`에 환경변수 키 정의: `AWS_REGION`(기본 ap-northeast-2), `MONTHLY_CALL_LIMIT`(기본 200), `IP_DAILY_LIMIT`(기본 5), `THROTTLE_RATE`(기본 2), `THROTTLE_BURST`(기본 5), `USE_MOCK_SEARCH`, `SERP_API_KEY_SSM_PARAM`, `VITE_API_BASE_URL` (Req 21.1, 21.2)
+  - `.env.example`에 환경변수 키 정의: `AWS_REGION`(기본 ap-southeast-2), `MONTHLY_CALL_LIMIT`(기본 200), `IP_DAILY_LIMIT`(기본 5), `THROTTLE_RATE`(기본 2), `THROTTLE_BURST`(기본 5), `USE_MOCK_SEARCH`, `SERP_API_KEY_SSM_PARAM`, `VITE_API_BASE_URL` (Req 21.1, 21.2)
   - API Key/자격 증명을 어떤 파일에도 값으로 넣지 않는다 (Req 21.4)
   - _Requirements: 20.7, 21.1, 21.2, 21.3, 21.4_
 

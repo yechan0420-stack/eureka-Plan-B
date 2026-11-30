@@ -20,7 +20,7 @@ inclusion: always
 - 백엔드: AWS Lambda(Python), API Gateway(HTTP API), S3, DynamoDB
 - 인프라 코드: AWS SAM(template.yaml)
 - 외부 검색: SerpApi Google Lens API
-- 리전: 서울(ap-northeast-2). 리전과 모델 ID는 환경변수로 바꿀 수 있게 한다.
+- 리전: 시드니(ap-southeast-2). 리전과 모델 ID는 환경변수로 바꿀 수 있게 한다. (당초 서울 ap-northeast-2였으나, 이 계정은 서울 리전이 조직 SCP로 차단되고 지정 프로젝트 리전이 ap-southeast-2라 시드니로 변경함.)
 - 단계별 개발: 지금 요청한 단계의 기능만 만든다. 요청하지 않은 기능(Bedrock, Cognito 등)은 미리 만들지 않는다.
 
 ## 비용 규칙

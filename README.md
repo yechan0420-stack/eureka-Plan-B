@@ -29,7 +29,7 @@ CLOSELLER는 패션 사진을 올리면 사진 속 옷과 **같거나 비슷한 
 - **백엔드**: AWS Lambda(Python), API Gateway(HTTP API), Amazon S3, Amazon DynamoDB, AWS SSM Parameter Store(SecureString)
 - **인프라 코드**: AWS SAM (`template.yaml`)
 - **외부 검색**: SerpApi Google Lens API
-- **리전**: 서울(`ap-northeast-2`)
+- **리전**: 시드니(`ap-southeast-2`)
 
 ## 폴더 구조
 
@@ -66,7 +66,7 @@ Copy-Item .env.example .env
 
 | 키 | 설명 | 기본값 |
 | --- | --- | --- |
-| `AWS_REGION` | 사용 AWS 리전(서울) | `ap-northeast-2` |
+| `AWS_REGION` | 사용 AWS 리전(시드니) | `ap-southeast-2` |
 | `MONTHLY_CALL_LIMIT` | 월간 전체 SerpApi 호출 상한 | `200` |
 | `IP_DAILY_LIMIT` | IP별 일일 호출 상한 | `5` |
 | `THROTTLE_RATE` | API Gateway 초당 요청 처리율(허용 범위 1~10,000) | `2` |

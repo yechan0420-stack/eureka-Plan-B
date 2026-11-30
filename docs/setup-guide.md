@@ -7,7 +7,7 @@
 특히 **🔒 승인 필요** 라고 표시된 단계는 실제 AWS 리소스를 만들어 **비용이 발생**할 수 있으므로,
 내용을 이해하고 직접 실행 여부를 결정한 뒤에만 진행하세요.
 
-사용하는 리전(Region)은 전부 **`ap-northeast-2` (서울)** 로 통일합니다.
+사용하는 리전(Region)은 전부 **`ap-southeast-2` (시드니)** 로 통일합니다.
 
 ---
 
@@ -110,7 +110,7 @@ aws configure
 
 - **AWS Access Key ID**: (3단계에서 받은 액세스 키 ID)
 - **AWS Secret Access Key**: (3단계에서 받은 비밀 액세스 키)
-- **Default region name**: `ap-northeast-2`
+- **Default region name**: `ap-southeast-2`
 - **Default output format**: `json`
 
 구성이 잘 됐는지 확인합니다.
@@ -171,13 +171,13 @@ API Key 같은 비밀값은 AWS **SSM Parameter Store** 에 암호화(SecureStri
 PowerShell에서 다음을 실행합니다. (`<YOUR_SERPAPI_KEY>` 부분을 6단계에서 복사한 실제 Key로 바꾸세요.)
 
 ```powershell
-aws ssm put-parameter --name "/closeller/serpapi/api-key" --type SecureString --value "<YOUR_SERPAPI_KEY>" --region ap-northeast-2
+aws ssm put-parameter --name "/closeller/serpapi/api-key" --type SecureString --value "<YOUR_SERPAPI_KEY>" --region ap-southeast-2
 ```
 
 등록이 잘 됐는지 확인합니다. (`--with-decryption` 없이 메타데이터만 확인하는 것이 안전합니다.)
 
 ```powershell
-aws ssm get-parameter --name "/closeller/serpapi/api-key" --region ap-northeast-2
+aws ssm get-parameter --name "/closeller/serpapi/api-key" --region ap-southeast-2
 ```
 
 > ⚠️ **핵심 보안 규칙**
@@ -187,7 +187,7 @@ aws ssm get-parameter --name "/closeller/serpapi/api-key" --region ap-northeast-
 >   SERP_API_KEY_SSM_PARAM=/closeller/serpapi/api-key
 >   ```
 > - 파라미터 이름과 리전은 `.env.example` 과 **반드시 동일**하게 유지합니다
->   (`/closeller/serpapi/api-key`, 리전 `ap-northeast-2`).
+>   (`/closeller/serpapi/api-key`, 리전 `ap-southeast-2`).
 
 ---
 
@@ -222,7 +222,7 @@ Copy-Item .env.example .env
 ```
 
 - `.env` 는 깃에 커밋되지 않습니다. (`.gitignore` 에 포함)
-- `SERP_API_KEY_SSM_PARAM` 은 `/closeller/serpapi/api-key` 로, `AWS_REGION` 은 `ap-northeast-2` 로 둡니다.
+- `SERP_API_KEY_SSM_PARAM` 은 `/closeller/serpapi/api-key` 로, `AWS_REGION` 은 `ap-southeast-2` 로 둡니다.
 - `VITE_API_BASE_URL` 은 **배포 후(9-4)** 에 실제 엔드포인트로 채웁니다.
 
 ### 9-2. 로컬 검증 (승인 불필요 — 비용 없음)
@@ -252,7 +252,7 @@ sam deploy --guided
 프롬프트에서 다음을 입력합니다.
 
 - **Stack Name**: `closeller` (원하는 이름)
-- **AWS Region**: `ap-northeast-2`
+- **AWS Region**: `ap-southeast-2`
 - 나머지는 기본값으로 진행하고, 마지막에 변경 사항(changeset) 확인 후 배포를 승인합니다.
 
 두 번째부터는 저장된 설정으로 간단히 배포할 수 있습니다.
@@ -267,7 +267,7 @@ sam deploy
 2. 이 URL을 프론트엔드 환경변수 `VITE_API_BASE_URL` 에 설정합니다. (`.env` 수정)
 
    ```
-   VITE_API_BASE_URL=https://실제-api-id.execute-api.ap-northeast-2.amazonaws.com
+   VITE_API_BASE_URL=https://실제-api-id.execute-api.ap-southeast-2.amazonaws.com
    ```
 3. 프론트엔드를 빌드합니다.
 
@@ -301,7 +301,7 @@ S3 버킷에 객체가 남아 있으면 스택 삭제가 실패할 수 있습니
 CLI로 비우려면 다음을 사용할 수 있습니다. (버킷 이름을 실제 값으로 바꾸세요.)
 
 ```powershell
-aws s3 rm s3://<YOUR_BUCKET_NAME> --recursive --region ap-northeast-2
+aws s3 rm s3://<YOUR_BUCKET_NAME> --recursive --region ap-southeast-2
 ```
 
 ### 10-3. SSM 파라미터 삭제
@@ -309,7 +309,7 @@ aws s3 rm s3://<YOUR_BUCKET_NAME> --recursive --region ap-northeast-2
 7단계에서 등록한 SerpApi Key 파라미터를 삭제합니다.
 
 ```powershell
-aws ssm delete-parameter --name "/closeller/serpapi/api-key" --region ap-northeast-2
+aws ssm delete-parameter --name "/closeller/serpapi/api-key" --region ap-southeast-2
 ```
 
 ### 10-4. Budgets 정리

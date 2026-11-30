@@ -4,7 +4,7 @@
 
 CLOSELLER 1차 MVP는 "업로드 → 브라우저 크롭 → 외부 검색(SerpApi Google Lens) → 결과 표시"의 핵심 흐름만 구현한다. 사용자가 패션 사진을 올리고 사진 속 옷 영역을 크롭하면, 크롭된 이미지만 서버에 업로드되고, Search_Lambda가 SerpApi Google Lens API를 호출해 실제 판매 상품 후보를 찾아 상품 카드로 보여준다. 가격은 검색 API가 반환한 통화 그대로 표시하며, 환율 변환은 하지 않는다.
 
-모든 인프라는 AWS에서 실행되며(Amplify Hosting, API Gateway HTTP API, Lambda(Python), S3, DynamoDB, SSM Parameter Store), 외부 검색은 SerpApi Google Lens API만 사용한다. 리전은 서울(ap-northeast-2)이며 환경변수로 변경 가능하다.
+모든 인프라는 AWS에서 실행되며(Amplify Hosting, API Gateway HTTP API, Lambda(Python), S3, DynamoDB, SSM Parameter Store), 외부 검색은 SerpApi Google Lens API만 사용한다. 리전은 시드니(ap-southeast-2)이며 환경변수로 변경 가능하다.
 
 ### 범위 (In Scope)
 
@@ -49,7 +49,7 @@ flowchart TD
     subgraph Browser[브라우저 - 클라이언트 처리]
         Crop[크롭 + 형식/크기 검증\n원본 미전송, 크롭 이미지만]
     end
-    subgraph AWS[AWS ap-northeast-2]
+    subgraph AWS[AWS ap-southeast-2]
         Amplify[Amplify Hosting\nReact/TS/Vite/Tailwind]
         APIGW[API Gateway HTTP API\nPOST /uploads, POST /search\n스로틀 + CORS]
         UploadL[Upload_Lambda Python\nPresigned POST 발급]
