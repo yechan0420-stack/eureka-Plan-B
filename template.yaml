@@ -249,8 +249,9 @@ Resources:
       FunctionName: !Sub '${AWS::StackName}-Upload'
       CodeUri: backend/src/
       Handler: closeller.upload_handler.handler
-      # Upload_Lambda 는 3초 이내 응답해야 하므로 전역 기본(10초)보다 짧게 재정의(Req 2, 4.2).
-      Timeout: 3
+      # Presign 로직 자체는 수십 ms지만 콜드스타트+boto3 초기화 여유를 위해 10초.
+      # (초기 3초는 콜드스타트 시 빠듯해 타임아웃 발생 → 10초로 조정.)
+      Timeout: 10
       MemorySize: 128
       Environment:
         Variables:

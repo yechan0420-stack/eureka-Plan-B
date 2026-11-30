@@ -241,6 +241,17 @@ def get_s3_client() -> Any:
     필요하므로 리전은 boto3 기본 해석(환경변수·설정)을 따른다. 테스트는 이 헬퍼를
     호출하지 않고 가짜 클라이언트를 직접 주입한다.
     """
-    import boto3
+    import os
 
-    return boto3.client("s3")
+    import boto3
+    from botocore.config import Config
+
+    # 리전을 명시하고 SigV4 + virtual-addressing을 강제한다. 리전/서명 방식이
+    # 모호하면 Presigned POST 생성 시 엔드포인트 해석이 지연되어 타임아웃이 날 수
+    # 있다(특히 ap-southeast-2 등). AWS_REGION은 Lambda 런타임이 자동 주입한다.
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    return boto3.client(
+        "s3",
+        region_name=region,
+        config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
+    )

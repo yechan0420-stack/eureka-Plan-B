@@ -86,6 +86,16 @@ def get_s3_client() -> Any:
 
     리전은 boto3 기본 해석(환경변수·설정)을 따른다.
     """
-    import boto3
+    import os
 
-    return boto3.client("s3")
+    import boto3
+    from botocore.config import Config
+
+    # 리전·SigV4를 명시해 Presigned GET 발급과 삭제 호출이 엔드포인트 해석 지연으로
+    # 타임아웃나지 않게 한다. AWS_REGION은 Lambda 런타임이 자동 주입한다.
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    return boto3.client(
+        "s3",
+        region_name=region,
+        config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
+    )

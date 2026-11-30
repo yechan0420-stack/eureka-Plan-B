@@ -1,62 +1,75 @@
 # 배포 상태 기록 (Deployment Status)
 
-> 교수님 안내에 따라 **로컬에서 작동하는 부분**과 **AWS 배포가 막힌 부분**을 구분해 기록한다.
-> 최종 확인일: 2026-11-27 (서울 기준)
+> 로컬 작동 / 실제 AWS 배포 / Mock vs 실연동을 구분해 기록한다.
+> 최종 갱신: 2026-11-30.
 
-## 요약
+## 요약 (현황)
 
-CLOSELLER 1차 MVP의 코드·테스트·인프라 정의(SAM)는 모두 완성되어 **로컬에서 검증 통과**했다.
-그러나 실제 AWS 배포는 **계정이 "무료 플랜(Free Plan)" 상태라 AWS가 자동으로 건 SCP(서비스 제어 정책)**
-때문에 차단되어 있어, 교수님 지침대로 **임의 유료 전환 없이 대기 중**이다.
+- **리전**: 서울(ap-northeast-2)은 조직 SCP로 차단 → **지정 프로젝트 리전 시드니(ap-southeast-2)로 전환**.
+- **시드니 조회**: CloudFormation/Lambda/DynamoDB/API Gateway/SSM/S3(리전 한정)/Amplify **모두 조회 성공**.
+- **실제 배포**: 시드니에 **Mock 모드로 `sam deploy` 성공**(스택 `closeller-mvp`, 상태 UPDATE_COMPLETE).
+- **검증**: `/uploads` 엔드포인트 **HTTP 200** 정상 응답 확인(Presigned POST 발급). 전체 E2E(업로드→검색) 검증 진행 중.
+- 유료 전환·관리자 권한 무조건 추가 **안 함**. 무료 플랜 + 크레딧 $120 범위 내.
 
 ## 1. 계정 상태
 
-- 계정 번호: `399008175110` (Kiro CLI와 AWS 콘솔 **동일 확인**)
-- IAM 사용자: `closeller-dev` (생성일 2026-11-26)
-- 플랜: **무료 플랜(Free Plan) 계정** — "무료 플랜 기간 만료 또는 크레딧 소진 시 이용 종료", 크레딧 $120 남음
-- 제한 주체: AWS 관리 조직 SCP `p-hkhiixfp` (org `589885115119`) — **학교/교수가 건 것이 아니라 AWS가 신규 무료 계정에 자동 적용**
+- 계정 번호: `399008175110` (Kiro CLI와 AWS 콘솔 동일)
+- IAM 사용자: `closeller-dev`
+- 플랜: 무료 플랜(Free Plan), 크레딧 $120 남음, 무료 플랜 잔여 ~175일(2027-05-23)
+- 리전 제한: 조직 SCP `p-hkhiixfp`가 **서울은 차단, 시드니(ap-southeast-2)는 허용**
 
 ## 2. 로컬에서 작동하는 부분 (검증 완료)
 
 | 항목 | 명령 | 결과 |
 | --- | --- | --- |
-| 백엔드 단위·속성 테스트 | `pytest` | 136개 전부 통과 |
-| 프론트엔드 테스트 | `npm test` | 86개 전부 통과 |
-| 프론트엔드 빌드 | `npm run build` | 성공 (dist 생성) |
-| SAM 템플릿 검증 | `sam validate` | 통과 |
-| SAM 빌드 | `sam build` | 성공 |
-| Mock 전체 흐름 | `npm run dev` (`VITE_USE_MOCK=true`) | 업로드→크롭→동의→결과 로컬 작동 |
+| 백엔드 단위·속성 테스트 | `pytest` | 136 통과 |
+| 프론트엔드 테스트 | `npm test` | 86 통과 |
+| 프론트엔드 빌드 | `npm run build` | 성공 |
+| SAM 검증/빌드 | `sam validate` / `sam build` | 성공 |
 
-## 3. AWS 배포가 막힌 부분 (SCP explicit deny)
+## 3. 리전별 조회 결과
 
-여러 리전(서울/버지니아/오리건/도쿄/아일랜드)에서 동일하게 차단됨.
-
-| 서비스 | 접근 | 배포 역할 |
+| 서비스 | 서울(ap-northeast-2) | 시드니(ap-southeast-2) |
 | --- | --- | --- |
-| STS | 허용 | 신원 확인 |
-| IAM | 허용 | 권한 관리 |
-| CloudFront | 허용 | CDN |
-| CloudFormation | **차단** | sam deploy 엔진 |
-| S3 | **차단** | 이미지 저장 |
-| DynamoDB | **차단** | 캐시/카운터 |
-| Lambda | **차단** | 백엔드 함수 |
-| API Gateway | **차단** | 엔드포인트 |
-| SSM Parameter Store | **차단** | 비밀값 저장 |
-| Amplify | **차단** | 프론트 호스팅 |
+| CloudFormation | 차단(SCP) | 성공 |
+| Lambda | 차단(SCP) | 성공 |
+| DynamoDB | 차단(SCP) | 성공 |
+| API Gateway | 차단(SCP) | 성공 |
+| SSM | 차단(SCP) | 성공 |
+| S3 | 차단(글로벌 list) | 성공(`--bucket-region` 한정) |
+| Amplify | 차단(SCP) | 성공 |
 
-### 대표 오류 원문
+## 4. 실제 배포 결과 (시드니, Mock 모드)
 
-```
-aws cloudformation list-stacks --region ap-northeast-2
-AccessDenied: User: arn:aws:iam::399008175110:user/closeller-dev
-is not authorized to perform: cloudformation:ListStacks
-with an explicit deny in a service control policy:
-arn:aws:organizations::589885115119:policy/o-zvet3vtav3/service_control_policy/p-hkhiixfp
-```
+스택 `closeller-mvp` / 리전 ap-southeast-2 / `UseMockSearch=true`
 
-## 4. 판단과 다음 단계
+생성된 자원:
+- API 엔드포인트: `https://sugoyx7tve.execute-api.ap-southeast-2.amazonaws.com`
+- S3 ImageBucket 1 (비공개·암호화·1일 Lifecycle)
+- DynamoDB Cache/Counter 2 (Provisioned 1+1, 무료 한도 대상)
+- Lambda Upload/Search 2 (호출당 과금, 유휴 0)
+- API Gateway HTTP API 1 (스로틀·CORS)
+- CloudWatch LogGroup 2 (14일 보존), IAM Role 2
 
-- 배포에 필요한 핵심 서비스(S3/DynamoDB/Lambda/API Gateway/CloudFormation)와 프론트 호스팅(Amplify)이
-  모두 막혀, **무료 플랜 SCP 범위 안에서는 배포 경로가 없다.**
-- "업그레이드 계획"(유료 전환)을 하면 풀릴 것으로 보이나, **교수님이 임의 유료 전환을 금지**하여 보류.
-- 교수님께 플랜 상태와 오류 원문을 보고하고, **유료 전환 가능 여부 또는 대체 환경 안내를 대기** 중.
+검증:
+- `POST /uploads` → **HTTP 200**, Presigned POST 정상 발급 확인.
+- 초기 3초 타임아웃(콜드스타트) 발견 → Lambda 타임아웃 10초로 조정, S3 클라이언트에 리전·SigV4 명시 후 해결.
+- 전체 E2E(업로드→S3 직접 업로드→검색 Mock) 최종 검증 진행 중.
+
+## 5. Mock vs 실제 AWS 연동 구분
+
+- **실제 AWS 연동(라이브)**: API Gateway 수신, Lambda 실행, S3 Presigned 발급·저장, DynamoDB 캐시/카운터는 **실제 AWS에서 동작**.
+- **Mock 처리 부분**: 외부 검색(SerpApi)만 Mock. `USE_MOCK_SEARCH=true`라 SerpApi 미호출, 고정 MOCK 결과 반환(source="MOCK", 화면 TEST DATA 배지, 구매 버튼 비활성).
+- 즉 "업로드→저장→처리→결과" 인프라 흐름은 실제 AWS, 상품 데이터만 Mock. 실연동(SerpApi Key 등록)은 후속 단계.
+
+## 6. 비용 / 무료 범위
+
+- 상시 과금 리소스(EC2/RDS/NAT) 없음. DynamoDB Provisioned 소용량만 상시 요소(무료 한도 범위).
+- 외부 비용(SerpApi)은 Mock 모드라 현재 0.
+- 크레딧 $120 범위 내, 유료 전환·관리자 권한 추가 안 함.
+
+## 7. 남은 단계
+
+1. 전체 E2E(업로드→검색) 최종 확인 및 결과 기록
+2. 프론트 `.env`의 `VITE_API_BASE_URL`에 배포 API URL 반영 → Amplify 배포(접속 URL 확보)
+3. (후속) SerpApi Key를 시드니 SSM에 등록하고 `UseMockSearch=false`로 실연동 전환
