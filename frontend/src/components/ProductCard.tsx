@@ -65,15 +65,48 @@ function MatchGradeBadge({ matchGrade }: { matchGrade: NormalizedResult['match_g
 }
 
 /**
- * 가격 표시. price 는 이미 포맷된 가격 문자열이거나 "미확인" 이므로 그대로
- * 노출하고(Req 14.2, 9.5), currency 가 있을 때만 옆에 덧붙인다. currency 가
- * null 이어도 레이아웃이 깨지지 않도록 한다.
+ * 흔한 통화 기호 집합. price 문자열에 이 중 하나라도 이미 들어 있으면 통화가
+ * 이미 표기된 것으로 보고 currency 를 덧붙이지 않는다.
+ * (백엔드 normalize.py 는 SerpApi price.value 원문 — 예: "₩25,760*" — 을 그대로
+ *  보존하므로, 그 안에 이미 기호가 있을 수 있다.)
+ */
+const CURRENCY_SYMBOLS = ['₩', '$', '€', '£', '¥', '₫', '₹', '฿', '₺', '₴', 'R$']
+
+/**
+ * price 문자열 옆에 currency 를 덧붙여야 하는지 판정한다(표시 전용, 원문 불변).
+ *
+ * 덧붙이지 않는 경우(= false):
+ *   - currency 가 없음(null/빈 문자열).
+ *   - price 에 통화 기호(₩, $, € 등)가 이미 들어 있음 — currency 가 기호든
+ *     코드("KRW")든 무관하게 덧붙이지 않는다(중복 방지).
+ *   - price 에 currency 값 자체(기호 또는 코드)가 이미 포함돼 있음.
+ *
+ * 그 외(= price 가 숫자/구분자뿐이고 통화 표기가 없음)일 때만 true.
+ * price 원문은 어떤 경우에도 변형하지 않는다(데이터 정직성 규칙).
+ */
+export function shouldAppendCurrency(
+  price: string,
+  currency: string | null,
+): boolean {
+  if (!currency) return false
+  // price 에 통화 기호가 이미 있으면(코드 currency 여도) 덧붙이지 않는다.
+  if (CURRENCY_SYMBOLS.some((sym) => price.includes(sym))) return false
+  // price 에 currency 값(기호/코드) 자체가 이미 들어 있으면 덧붙이지 않는다.
+  if (price.includes(currency)) return false
+  return true
+}
+
+/**
+ * 가격 표시. price 는 SerpApi 원문을 보존한 포맷 문자열이거나 "미확인" 이므로
+ * 그대로 노출하고(Req 14.2, 9.5, 데이터 정직성), 통화가 아직 표기되지 않은
+ * 경우에만 currency 를 옆에 덧붙인다(중복 통화 표기 방지).
  */
 function PriceLine({ price, currency }: { price: string; currency: string | null }) {
+  const appendCurrency = shouldAppendCurrency(price, currency)
   return (
     <p data-testid="product-price" className="text-sm font-bold text-text">
       <span data-testid="product-price-value">{price}</span>
-      {currency ? (
+      {appendCurrency ? (
         <span data-testid="product-currency" className="ml-1 text-text/60">
           {currency}
         </span>

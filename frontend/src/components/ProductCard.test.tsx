@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { NormalizedResult } from '../lib/apiTypes'
-import ProductCard from './ProductCard'
+import ProductCard, { shouldAppendCurrency } from './ProductCard'
 import ResultGrid from './ResultGrid'
 
 // task 22.1 ResultGrid/ProductCard 예시 테스트 (Req 14.1~14.4).
@@ -57,9 +57,10 @@ describe('ProductCard (task 22.1)', () => {
       withPriceAndBrand.platform,
     )
 
-    // 가격 + 통화 (Req 14.2)
+    // 가격 (Req 14.2). price 에 이미 '₩' 기호가 있으므로 currency("KRW")를
+    // 중복 표기하지 않는다(통화 중복 버그 수정).
     expect(screen.getByTestId('product-price-value').textContent).toBe('₩129,000')
-    expect(screen.getByTestId('product-currency').textContent).toBe('KRW')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
 
     // 동일/유사 배지 + Match_Grade (Req 14.2)
     expect(screen.getByTestId('match-type-badge').textContent).toBe('동일 상품 후보')
@@ -90,6 +91,60 @@ describe('ProductCard (task 22.1)', () => {
     render(<ProductCard result={withPriceAndBrand} />)
     expect(screen.queryByTestId('product-badge-slot')).toBeNull()
     expect(screen.queryByTestId('product-purchase-slot')).toBeNull()
+  })
+})
+
+describe('가격 통화 중복 표기 방지 (shouldAppendCurrency)', () => {
+  it('price 에 통화 기호가 이미 있으면 기호 currency 를 덧붙이지 않는다 ("₩25,760*","₩")', () => {
+    expect(shouldAppendCurrency('₩25,760*', '₩')).toBe(false)
+  })
+
+  it('price 에 통화 기호가 있으면 코드 currency 도 덧붙이지 않는다 ("₩25,760*","KRW")', () => {
+    expect(shouldAppendCurrency('₩25,760*', 'KRW')).toBe(false)
+  })
+
+  it('price 가 숫자뿐이면 currency 를 덧붙인다 ("25,760","₩")', () => {
+    expect(shouldAppendCurrency('25,760', '₩')).toBe(true)
+  })
+
+  it('가격이 "미확인"이고 currency 가 null 이면 덧붙이지 않는다', () => {
+    expect(shouldAppendCurrency('미확인', null)).toBe(false)
+  })
+
+  it('price 에 코드 currency 가 이미 포함돼 있으면 덧붙이지 않는다 ("USD 25.00","USD")', () => {
+    expect(shouldAppendCurrency('USD 25.00', 'USD')).toBe(false)
+  })
+})
+
+describe('가격 렌더 — 통화 중복 방지 (PriceLine)', () => {
+  afterEach(() => cleanup())
+
+  function priceResult(price: string, currency: string | null): NormalizedResult {
+    return { ...noPriceNoBrand, price, currency }
+  }
+
+  it('("₩25,760*","₩") → 기호 한 번만, 원문(*)은 보존', () => {
+    render(<ProductCard result={priceResult('₩25,760*', '₩')} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('₩25,760*')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
+  })
+
+  it('("₩25,760*","KRW") → "₩25,760*"만 (코드도 안 붙음)', () => {
+    render(<ProductCard result={priceResult('₩25,760*', 'KRW')} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('₩25,760*')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
+  })
+
+  it('("25,760","₩") → 기호가 붙는다', () => {
+    render(<ProductCard result={priceResult('25,760', '₩')} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('25,760')
+    expect(screen.getByTestId('product-currency').textContent).toBe('₩')
+  })
+
+  it('("미확인",null) → "미확인"만', () => {
+    render(<ProductCard result={priceResult('미확인', null)} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('미확인')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
   })
 })
 
