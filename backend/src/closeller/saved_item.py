@@ -20,6 +20,7 @@ ARCHIVE 저장 기능의 **검증·정규화 로직**을 핸들러와 분리한 
 import re
 import time
 import uuid
+from decimal import Decimal
 from typing import Any, Optional
 
 from .url_tools import is_http_scheme
@@ -183,24 +184,51 @@ def build_saved_item(
     item: dict[str, Any] = {
         "clientId": client_id,
         "savedId": saved_id if saved_id is not None else str(uuid.uuid4()),
+        # savedAt·ttl 은 정수(epoch)라 int 그대로 넣어도 boto3 가 처리한다.
         "savedAt": effective_saved_at,
         "ttl": effective_saved_at + SAVED_TTL_SECONDS,
     }
     for key in SAVED_FIELDS:
-        item[key] = normalized.get(key)
+        value = normalized.get(key)
+        # DynamoDB 는 float 을 거부한다("Float types are not supported. Use Decimal
+        # types instead."). price_sort_value 같은 숫자는 Decimal(str(value)) 로
+        # 변환해 넣는다. str() 를 거쳐 10진 표현을 보존하므로 값이 바뀌지 않는다
+        # (반올림·절삭 없음, 데이터 정직성). None/문자열은 그대로 둔다.
+        if key == "price_sort_value" and isinstance(value, (int, float)) and not isinstance(value, bool):
+            item[key] = Decimal(str(value))
+        else:
+            item[key] = value
     return item
 
 
+def _number_from_dynamo(value: Any) -> Any:
+    """DynamoDB 에서 읽은 숫자(Decimal)를 JSON 직렬화 가능한 int/float 로 바꾼다.
+
+    DynamoDB 는 숫자를 Decimal 로 돌려주는데, Python 기본 json.dumps 는 Decimal 을
+    직렬화하지 못한다("Object of type Decimal is not JSON serializable"). 정수값
+    (예: 43000, epoch)은 int 로, 소수값(예: 29.99)은 float 로 변환한다. 값 자체는
+    바꾸지 않는다(반올림·절삭 없음). Decimal 이 아니면 그대로 반환한다.
+    """
+    if isinstance(value, Decimal):
+        # 정수인 Decimal 이면 int, 아니면 float. (29.99 는 float 29.99 로 복원)
+        return int(value) if value == value.to_integral_value() else float(value)
+    return value
+
+
 def to_public_item(item: dict[str, Any]) -> dict[str, Any]:
-    """DynamoDB 항목을 응답용 공개 dict 로 변환한다(ttl 등 내부 필드 제외는 아님).
+    """DynamoDB 항목을 응답용 공개 dict 로 변환한다.
 
     프론트가 쓰는 필드: savedId, savedAt, + SAVED_FIELDS. clientId 와 ttl 은
     응답에 포함하지 않는다(clientId 는 요청자가 이미 알고, ttl 은 내부 운영값).
+
+    DynamoDB 에서 읽은 숫자는 Decimal 로 오므로, JSON 직렬화가 가능하도록
+    _number_from_dynamo 로 int/float 으로 변환한다(savedAt, price_sort_value).
     """
+    saved_at = item.get("savedAt")
     public: dict[str, Any] = {
         "savedId": item.get("savedId"),
-        "savedAt": int(item["savedAt"]) if item.get("savedAt") is not None else None,
+        "savedAt": int(saved_at) if saved_at is not None else None,
     }
     for key in SAVED_FIELDS:
-        public[key] = item.get(key)
+        public[key] = _number_from_dynamo(item.get(key))
     return public
