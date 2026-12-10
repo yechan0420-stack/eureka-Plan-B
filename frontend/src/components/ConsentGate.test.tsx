@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ConsentGate, {
   EXTERNAL_TRANSFER_NOTICE,
+  PRIVACY_NOTICE,
   canStartSearch,
 } from './ConsentGate'
 
@@ -38,6 +39,23 @@ describe('ConsentGate (task 20.5)', () => {
     const checkbox = screen.getByTestId('consent-checkbox') as HTMLInputElement
     expect(checkbox.type).toBe('checkbox')
     expect(checkbox.checked).toBe(false)
+  })
+
+  it('개인정보 처리 안내(원본 미전송·즉시 삭제·인물 미식별)를 표시한다', () => {
+    render(
+      <ConsentGate
+        consented={false}
+        onConsentChange={() => {}}
+        hasCroppedFile
+        onStartSearch={() => {}}
+      />,
+    )
+    const privacy = screen.getByTestId('privacy-notice')
+    expect(privacy.textContent).toBe(PRIVACY_NOTICE)
+    // 실제 동작과 일치하는 핵심 문구가 포함되는지.
+    expect(privacy.textContent).toContain('원본은 서버로 보내지 않습니다')
+    expect(privacy.textContent).toContain('1일 안에')
+    expect(privacy.textContent).toContain('인물은 식별하지 않으며')
   })
 
   it('disables start search while not consented (Req 3.2)', () => {

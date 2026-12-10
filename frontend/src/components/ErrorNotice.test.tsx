@@ -33,7 +33,8 @@ describe('ERROR_MESSAGES 매핑 (task 22.10, Req 17.1~17.4)', () => {
       '검색 결과가 없습니다. 다른 사진이나 다른 크롭 영역으로 시도해 보세요.',
     )
     expect(ERROR_MESSAGES.RATE_LIMITED).toBe(
-      '현재 검색 요청이 많아 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.',
+      '검색 가능 횟수를 모두 사용했습니다. 이번 달 무료 검색 한도에 도달했을 수 ' +
+        '있으며, 매월 1일 오전 9시(한국 시간)에 초기화됩니다.',
     )
     expect(ERROR_MESSAGES.VALIDATION_FAILED).toBe(
       '이미지를 확인할 수 없습니다. JPG/PNG/WEBP, 10MB 이하 파일을 사용해 주세요.',

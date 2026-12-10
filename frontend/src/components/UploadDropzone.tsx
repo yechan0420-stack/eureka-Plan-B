@@ -104,7 +104,7 @@ function UploadDropzone({ onImageSelected, disabled = false }: UploadDropzonePro
           Drop Image Here
         </p>
         <p className="text-xs uppercase tracking-tightest text-text/40">
-          JPG · PNG · WEBP
+          JPG · PNG · WEBP · 최대 10MB
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3">

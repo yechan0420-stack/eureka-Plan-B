@@ -173,6 +173,16 @@ function Results() {
         <ErrorNotice errorCode={error.errorCode} />
       ) : success && success.results.length > 0 ? (
         <div className="flex flex-col gap-6">
+          {/* 결과 출처·정확성 안내(실제 동작과 일치): Google Lens 결과, 외부
+              판매 사이트 연결, 가격 미확인 표시, 검색 시점 정보. */}
+          <p
+            data-testid="results-notice"
+            className="border border-surface bg-surface/40 px-4 py-3 text-xs leading-relaxed text-text/50"
+          >
+            결과는 Google Lens 검색 결과이며 외부 판매 사이트로 연결됩니다. 가격이
+            없으면 '미확인'으로 표시하고, 가격과 판매 상태는 검색 시점 정보라
+            실제와 다를 수 있습니다.
+          </p>
           {/* 22.8 필터 컨트롤 + 22.4 정렬 컨트롤을 그리드 위에 둔다(Req 16.1~16.3,
               15.1~15.7). 플랫폼 옵션은 필터링 이전 전체 결과에서 유도한다. */}
           <FilterControls

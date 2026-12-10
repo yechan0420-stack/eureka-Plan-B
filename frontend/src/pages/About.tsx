@@ -32,6 +32,40 @@ function About() {
 
       <div className="flex flex-col gap-3">
         <h2 className="text-2xl font-bold tracking-tightest md:text-3xl">
+          이용 안내
+        </h2>
+        <ul
+          data-testid="about-usage"
+          className="flex max-w-2xl list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-text/70 md:text-base"
+        >
+          <li>
+            사용법: 옷이 잘 보이는 사진을 올리고(UPLOAD), 찾고 싶은 옷 하나만
+            선택한 뒤(CROP), 같거나 비슷한 상품과 판매처를 확인합니다(DISCOVER).
+          </li>
+          <li>
+            얼굴·배경을 빼고 옷만 선택하면 정확도가 높아집니다.
+          </li>
+          <li>
+            올린 사진은 선택한 영역만 잘라 외부 검색 서비스(Google Lens)로 전송하며,
+            원본은 서버로 보내지 않습니다. 잘라낸 이미지는 검색이 끝나면 바로
+            삭제되고, 남아 있더라도 1일 안에 자동 삭제됩니다. 사진 속 인물은
+            식별하지 않으며 옷만 검색합니다.
+          </li>
+          <li>
+            결과는 외부 판매 사이트로 연결되며, 가격과 판매 상태는 검색 시점
+            정보라 실제와 다를 수 있습니다. 가격이 없으면 '미확인'으로 표시합니다.
+          </li>
+          <li>
+            같은 이미지는 24시간 동안 저장된 결과를 다시 보여줍니다.
+          </li>
+          <li>
+            ARCHIVE 저장 항목은 90일 후 자동 삭제됩니다.
+          </li>
+        </ul>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <h2 className="text-2xl font-bold tracking-tightest md:text-3xl">
           알려진 한계 · 관심 상품 저장
         </h2>
         <p className="max-w-2xl text-sm leading-relaxed text-text/70 md:text-base">

@@ -91,6 +91,14 @@ function SearchProgress({ stage }: SearchProgressProps) {
           )
         })}
       </ol>
+
+      {/* 소요 시간 안내 — 백엔드 SerpApi 타임아웃(SerpTimeoutSeconds=25초)과 일치. */}
+      <p
+        data-testid="search-progress-hint"
+        className="text-xs text-text/40"
+      >
+        검색에는 최대 25초 정도 걸릴 수 있습니다.
+      </p>
     </section>
   )
 }

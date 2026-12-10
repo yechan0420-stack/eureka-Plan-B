@@ -30,6 +30,15 @@ describe('client-side routing (task 19.1)', () => {
     ).toBeTruthy()
   })
 
+  it('HOME(/) shows the 3-step how-to guide', () => {
+    renderAt('/')
+    const howTo = screen.getByTestId('home-how-to')
+    expect(howTo.textContent).toContain('01 UPLOAD')
+    expect(howTo.textContent).toContain('02 CROP')
+    expect(howTo.textContent).toContain('03 DISCOVER')
+    expect(howTo.textContent).toContain('옷이 잘 보이는 사진을 올리세요')
+  })
+
   it('VISUAL SEARCH(/search) renders the search flow skeleton', () => {
     renderAt('/search')
     expect(screen.getByTestId('visual-search-flow')).toBeTruthy()
@@ -56,5 +65,15 @@ describe('client-side routing (task 19.1)', () => {
     expect(text).toContain('유형')
     expect(text).toContain('순위')
     expect(text).toContain('휴리스틱')
+  })
+
+  it('ABOUT(/about) shows the usage guide with cache/retention facts', () => {
+    renderAt('/about')
+    const usage = screen.getByTestId('about-usage')
+    const text = usage.textContent ?? ''
+    expect(text).toContain('24시간')
+    expect(text).toContain('90일')
+    expect(text).toContain('원본은 서버로 보내지 않습니다')
+    expect(text).toContain('미확인')
   })
 })

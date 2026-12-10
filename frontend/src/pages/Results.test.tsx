@@ -94,6 +94,18 @@ describe('Results sessionStorage 폴백', () => {
     expect(screen.queryByTestId('go-visual-search')).toBeNull()
   })
 
+  it('결과가 있으면 출처·정확성 안내(Google Lens/미확인/검색 시점)를 표시한다', async () => {
+    window.sessionStorage.setItem(LAST_RESULTS_KEY, JSON.stringify(HANDOFF))
+    renderResults()
+    await waitFor(() => {
+      expect(screen.getByTestId('results-notice')).toBeTruthy()
+    })
+    const notice = screen.getByTestId('results-notice')
+    expect(notice.textContent).toContain('Google Lens')
+    expect(notice.textContent).toContain('미확인')
+    expect(notice.textContent).toContain('검색 시점')
+  })
+
   it('state 없음 + sessionStorage 없음 → 빈 화면과 VISUAL SEARCH 버튼', async () => {
     renderResults()
     expect(screen.getByText('아직 검색 결과가 없습니다')).toBeTruthy()

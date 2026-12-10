@@ -28,6 +28,15 @@ describe('UploadDropzone (task 20.1)', () => {
     expect(camera.getAttribute('accept')).toBe('image/*')
   })
 
+  it('지원 형식과 최대 크기(10MB) 안내를 표시한다', () => {
+    render(<UploadDropzone onImageSelected={() => {}} />)
+    const zone = screen.getByTestId('upload-dropzone')
+    expect(zone.textContent).toContain('JPG')
+    expect(zone.textContent).toContain('PNG')
+    expect(zone.textContent).toContain('WEBP')
+    expect(zone.textContent).toContain('최대 10MB')
+  })
+
   it('calls onImageSelected with the chosen file', () => {
     const onImageSelected = vi.fn()
     render(<UploadDropzone onImageSelected={onImageSelected} />)

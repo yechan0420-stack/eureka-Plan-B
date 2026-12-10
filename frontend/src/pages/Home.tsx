@@ -24,6 +24,25 @@ function Home() {
         </p>
       </div>
 
+      {/* 3단계 사용법 — 간단 안내(실제 흐름: 업로드 → 크롭 → 결과). */}
+      <ol
+        data-testid="home-how-to"
+        className="grid grid-cols-1 gap-4 border-t border-surface pt-8 sm:grid-cols-3"
+      >
+        <li className="flex flex-col gap-2">
+          <span className="text-sm font-bold tracking-tightest text-accent">01 UPLOAD</span>
+          <span className="text-sm text-text/60">옷이 잘 보이는 사진을 올리세요</span>
+        </li>
+        <li className="flex flex-col gap-2">
+          <span className="text-sm font-bold tracking-tightest text-accent">02 CROP</span>
+          <span className="text-sm text-text/60">찾고 싶은 옷 하나만 선택하세요</span>
+        </li>
+        <li className="flex flex-col gap-2">
+          <span className="text-sm font-bold tracking-tightest text-accent">03 DISCOVER</span>
+          <span className="text-sm text-text/60">같거나 비슷한 상품과 판매처를 확인하세요</span>
+        </li>
+      </ol>
+
       <div>
         <Link
           to="/search"

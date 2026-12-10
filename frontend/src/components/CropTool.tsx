@@ -212,7 +212,8 @@ function CropTool({ file, onCropComplete, disabled = false }: CropToolProps) {
         </p>
       ) : (
         <p className="text-xs text-text/40">
-          이미지 위에서 드래그하여 옷 영역을 지정한 뒤 크롭을 확정하세요.
+          찾고 싶은 옷 하나만 드래그해서 선택하세요. 얼굴·배경을 빼고 옷만
+          선택하면 정확도가 높아집니다.
         </p>
       )}
 

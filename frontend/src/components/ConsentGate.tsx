@@ -21,6 +21,18 @@ export const EXTERNAL_TRANSFER_NOTICE =
   '사진이 외부 검색 서비스(Google Lens, SerpApi)로 전송됩니다'
 
 /**
+ * 개인정보 처리 보강 안내. 모두 실제 동작과 일치한다(데이터 정직성):
+ *   - 원본 미전송: 프론트가 크롭 결과 File 만 업로드(Req 2.4).
+ *   - 검색 후 즉시 삭제: Search_Lambda 가 성공·실패 무관 원본 즉시 삭제(cleanup).
+ *   - 1일 자동 삭제: S3 Lifecycle 1일(ExpireObjectsAfterOneDay).
+ *   - 인물 미식별, 옷만 검색: 분석 대상은 의류뿐(steering 데이터 정직성 규칙).
+ */
+export const PRIVACY_NOTICE =
+  '올린 사진은 브라우저에서 선택한 영역만 잘라 전송하며, 원본은 서버로 보내지 ' +
+  '않습니다. 잘라낸 이미지는 검색이 끝나면 바로 삭제되고, 남아 있더라도 1일 안에 ' +
+  '자동 삭제됩니다. 사진 속 인물은 식별하지 않으며 옷만 검색합니다.'
+
+/**
  * 검색 시작 동작이 가능한지(활성) 여부를 결정하는 순수 함수.
  *
  * 동의하지 않았으면 언제나 false 다(Req 3.2). 동의했더라도 외부로 보낼 크롭
@@ -72,6 +84,13 @@ function ConsentGate({
         {/* 외부 전송 안내 문구 (Req 3.1) */}
         <p data-testid="external-transfer-notice" className="text-sm text-text/80">
           {EXTERNAL_TRANSFER_NOTICE}
+        </p>
+        {/* 개인정보 처리 보강 안내 (실제 동작과 일치) */}
+        <p
+          data-testid="privacy-notice"
+          className="text-xs leading-relaxed text-text/50"
+        >
+          {PRIVACY_NOTICE}
         </p>
       </header>
 
