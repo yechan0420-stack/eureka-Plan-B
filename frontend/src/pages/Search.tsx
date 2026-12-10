@@ -8,7 +8,7 @@ import SearchProgress from '../components/SearchProgress'
 import UploadDropzone from '../components/UploadDropzone'
 import { ApiError, runSearch } from '../lib/apiClient'
 import { validateImageFile } from '../lib/clientFileValidator'
-import type { ResultsHandoff } from '../lib/resultsHandoff'
+import { saveLastResults, type ResultsHandoff } from '../lib/resultsHandoff'
 import {
   SEARCH_STAGE,
   type SearchStage,
@@ -127,6 +127,9 @@ function Search() {
           currencyMixed: response.currencyMixed,
           results: response.results,
         }
+        // RESULTS 를 상단 메뉴로 다시 열어도 결과가 보이도록 sessionStorage 에
+        // 저장한다(이미지는 저장하지 않음, 새 검색마다 덮어씀). 실패해도 앱은 정상.
+        saveLastResults(handoff)
         navigate('/results', { state: handoff })
       } catch (err) {
         // ApiError 는 안정적 errorCode 를 보존한다(그 외 예외는 INTERNAL_ERROR).

@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import ResultGrid from '../components/ResultGrid'
 import { savedApi } from '../lib/apiClient'
 import type { NormalizedResult } from '../lib/apiTypes'
@@ -9,7 +9,7 @@ import TestDataBadge from '../components/TestDataBadge'
 import PurchaseButton from '../components/PurchaseButton'
 import ErrorNotice from '../components/ErrorNotice'
 import { isTestData } from '../lib/sourceGating'
-import { isResultsHandoff } from '../lib/resultsHandoff'
+import { isResultsHandoff, loadLastResults } from '../lib/resultsHandoff'
 import { DEFAULT_SORT, sortResults, type SortOption } from '../lib/sortResults'
 import {
   EMPTY_FILTER_STATE,
@@ -51,7 +51,14 @@ import {
  */
 function Results() {
   const location = useLocation()
-  const handoff = isResultsHandoff(location.state) ? location.state : null
+  // 1순위: 라우터 state(방금 검색 후 navigate 로 넘어온 경우).
+  // 2순위: sessionStorage 폴백(상단 메뉴로 RESULTS 를 다시 열어 state 가 없을 때).
+  //   - loadLastResults 는 깨진 JSON·형식 불일치·접근 차단을 모두 null 로 처리한다.
+  //   - 오류 핸드오프(kind:'error')는 저장되지 않으므로 폴백에는 성공 결과만 온다.
+  const handoff = useMemo(() => {
+    if (isResultsHandoff(location.state)) return location.state
+    return loadLastResults()
+  }, [location.state])
   const success = handoff?.kind === 'success' ? handoff : null
   // 22.10: 오류 핸드오프면 errorCode 를 보존해 ErrorNotice 로 넘긴다. 성공/빈
   // 상태와 배타적인 분기다.
@@ -89,6 +96,35 @@ function Results() {
   // 관심 상품 저장(ARCHIVE): link 기준으로 저장 상태를 추적한다.
   // 'saving'(저장 중) → 'saved'(저장됨). MOCK 결과는 ProductCard 가 비활성화한다.
   const [saveStates, setSaveStates] = useState<Record<string, 'saving' | 'saved'>>({})
+
+  // RESULTS 진입 시 저장 목록을 불러와, 이미 ARCHIVE 에 저장된 상품은 "저장됨"으로
+  // 맞춘다. ARCHIVE 에서 저장·삭제한 결과와 RESULTS 카드 표시가 어긋나지 않도록
+  // 서버의 저장 목록(link 집합)을 기준으로 동기화한다. 실패해도(네트워크 등) 앱은
+  // 정상 동작하며 단지 "저장됨" 표시만 비워 둔다.
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const res = await savedApi.list()
+        if (cancelled) return
+        const savedLinks = new Set(res.items.map((it) => it.link))
+        setSaveStates((prev) => {
+          const next: Record<string, 'saving' | 'saved'> = {}
+          // 서버 기준으로 저장된 link 는 'saved'. 진행 중('saving')이던 항목은 유지.
+          for (const link of savedLinks) next[link] = 'saved'
+          for (const [link, state] of Object.entries(prev)) {
+            if (state === 'saving') next[link] = 'saving'
+          }
+          return next
+        })
+      } catch {
+        // 저장 목록 동기화 실패 — 표시만 비워 두고 저장 동작 자체는 가능.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleSave = useCallback(async (result: NormalizedResult) => {
     const link = result.link
@@ -168,14 +204,23 @@ function Results() {
           />
         </div>
       ) : (
-        // state 없음/무효(직접 접근) 또는 결과 0건 → 빈 상태.
+        // state 없음/무효(직접 접근·폴백 없음) 또는 결과 0건 → 빈 상태.
+        // 가운데 정렬 문구 + VISUAL SEARCH 이동 버튼 하나만 보여준다(깨진 화면처럼
+        // 보이던 중첩 상자 제거). 디자인 규칙: 블랙 배경·라임 포인트 유지.
         <div
           data-testid="results-grid"
-          className="editorial-grid min-h-[16rem] items-center justify-center text-xs uppercase tracking-tightest text-text/40"
+          className="flex min-h-[40vh] flex-col items-center justify-center gap-5 text-center"
         >
-          <div className="flex min-h-[8rem] items-center justify-center bg-background p-8">
-            No Results Yet
-          </div>
+          <p className="text-lg font-bold text-text/70">
+            아직 검색 결과가 없습니다
+          </p>
+          <Link
+            to="/search"
+            data-testid="go-visual-search"
+            className="inline-flex items-center border border-accent px-5 py-2 text-xs font-bold uppercase tracking-tightest text-accent transition-colors duration-300 ease-editorial hover:bg-accent hover:text-background"
+          >
+            Visual Search
+          </Link>
         </div>
       )}
     </section>

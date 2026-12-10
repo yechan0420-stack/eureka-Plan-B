@@ -78,3 +78,50 @@ export function isResultsHandoff(state: unknown): state is ResultsHandoff {
   }
   return false
 }
+
+/**
+ * sessionStorage 보관 키. RESULTS 를 라우터 state 없이(상단 메뉴로) 다시 열어도
+ * 마지막 검색 결과를 복원하기 위한 폴백 저장소다.
+ *
+ * 왜 sessionStorage 인가: 검색 결과는 "이번 방문" 동안만 의미 있는 휘발성
+ * 데이터다. 탭을 닫으면 사라지는 sessionStorage 가 적합하다(localStorage 처럼
+ * 영구 보관하지 않는다). 사용자가 올린 원본/크롭 이미지는 저장하지 않으며, 검색
+ * 결과 데이터(핸드오프의 success)만 담는다.
+ */
+export const LAST_RESULTS_KEY = 'closeller:lastResults'
+
+/**
+ * 검색 성공 핸드오프를 sessionStorage 에 저장한다(RESULTS 메뉴 재진입 폴백용).
+ *
+ * - 성공(kind: 'success')만 저장한다. 오류(kind: 'error')는 저장하지 않는다.
+ * - results 배열(검색 결과 데이터)만 보존하며, 이미지 등 다른 데이터는 담지
+ *   않는다(핸드오프 구조상 이미지가 포함되지 않는다).
+ * - sessionStorage 접근은 막혀 있을 수 있으므로(사생활 모드 등) try/catch 로
+ *   감싸 실패해도 앱이 깨지지 않게 한다.
+ * - 새 검색 성공마다 호출되어 이전 값을 덮어쓴다.
+ */
+export function saveLastResults(handoff: ResultsHandoff): void {
+  if (handoff.kind !== 'success') return
+  try {
+    window.sessionStorage.setItem(LAST_RESULTS_KEY, JSON.stringify(handoff))
+  } catch {
+    // 저장 실패(접근 차단 등) — 폴백만 없을 뿐 앱은 정상 동작한다.
+  }
+}
+
+/**
+ * sessionStorage 에서 마지막 검색 성공 핸드오프를 복원한다. 값이 없거나, JSON
+ * 파싱이 실패하거나, 형식이 유효한 핸드오프가 아니면 null 을 반환한다(무시).
+ * 모든 접근은 try/catch 로 감싼다.
+ */
+export function loadLastResults(): ResultsHandoff | null {
+  try {
+    const raw = window.sessionStorage.getItem(LAST_RESULTS_KEY)
+    if (raw === null) return null
+    const parsed: unknown = JSON.parse(raw)
+    return isResultsHandoff(parsed) ? parsed : null
+  } catch {
+    // 접근 차단·깨진 JSON 등 → 폴백 없음으로 처리(빈 화면).
+    return null
+  }
+}
