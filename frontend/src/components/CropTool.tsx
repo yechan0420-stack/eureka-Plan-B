@@ -33,6 +33,7 @@ interface DragState {
 
 function CropTool({ file, onCropComplete, disabled = false }: CropToolProps) {
   const imgRef = useRef<HTMLImageElement | null>(null)
+  const imageWrapRef = useRef<HTMLDivElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [objectUrl, setObjectUrl] = useState<string | null>(null)
   const [imageReady, setImageReady] = useState(false)
@@ -170,23 +171,34 @@ function CropTool({ file, onCropComplete, disabled = false }: CropToolProps) {
         style={{ touchAction: 'none', cursor: disabled ? 'not-allowed' : 'crosshair' }}
       >
         {objectUrl ? (
-          <img
-            ref={imgRef}
-            src={objectUrl}
-            alt={file.name || '크롭할 이미지'}
-            draggable={false}
-            onLoad={() => setImageReady(true)}
-            className="pointer-events-none max-h-80 w-auto object-contain"
-          />
-        ) : null}
-
-        {/* 선택 사각형 오버레이 */}
-        {rect && hasSelection ? (
+          // img 와 선택 오버레이를 하나의 relative 래퍼로 감싼다. 래퍼는 이미지
+          // 크기에 딱 맞으므로(자식이 img 뿐), 오버레이의 absolute 기준점(좌상단)이
+          // 이미지의 좌상단과 정확히 일치한다. 이로써 컨테이너가 이미지를 가운데
+          // 정렬해 좌우 여백이 생겨도, toLocalPoint(=img.getBoundingClientRect 기준)
+          // 로 계산한 좌표와 오버레이가 같은 기준점을 공유한다(상자가 이미지 위에 그려짐).
           <div
-            data-testid="crop-selection"
-            className="pointer-events-none absolute border border-accent bg-accent/10"
-            style={normalizedBoxStyle(rect)}
-          />
+            ref={imageWrapRef}
+            data-testid="crop-image-wrap"
+            className="relative inline-block"
+          >
+            <img
+              ref={imgRef}
+              src={objectUrl}
+              alt={file.name || '크롭할 이미지'}
+              draggable={false}
+              onLoad={() => setImageReady(true)}
+              className="pointer-events-none block max-h-80 w-auto object-contain"
+            />
+
+            {/* 선택 사각형 오버레이 — 래퍼(=이미지) 기준 absolute */}
+            {rect && hasSelection ? (
+              <div
+                data-testid="crop-selection"
+                className="pointer-events-none absolute border border-accent bg-accent/10"
+                style={normalizedBoxStyle(rect)}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
 
