@@ -84,4 +84,33 @@
 
 남은(후속) 단계:
 5. [x] 브라우저에서 업로드→크롭→검색→결과 UI 흐름 육안 확인 완료(2026-11-30)
-6. [ ] (실연동) SerpApi Key를 시드니 SSM에 등록하고 `UseMockSearch=false`로 전환 → 실제 상품 검색
+6. [x] (실연동) SerpApi Key를 시드니 SSM에 등록하고 `UseMockSearch=false`로 전환 → 실제 상품 검색
+
+## 8. 호출 한도 변경 (IP 일일 한도 상향, 2026-12-10)
+
+발표·시연을 위해 IP별 일일 검색 한도를 사실상 무제한으로 올렸다.
+
+- **IP별 일일 한도(IpDailyLimit)를 5 → 1,000,000(사실상 무제한)으로 변경.**
+  - 이유: 발표·시연 시 같은 와이파이를 쓰는 사용자들이 하나의 공인 IP로 묶여,
+    하루 5회 한도를 여럿이 함께 소진해 버리는 문제를 피하기 위함.
+- **월간 전체 상한(MonthlyCallLimit) 200은 그대로 유지** → SerpApi 무료 250회 보호.
+- 실제 Lambda 환경변수로 확인(CloudFormation 파라미터가 아니라 `aws lambda
+  get-function-configuration` 결과): Timeout 29, USE_MOCK_SEARCH "false",
+  IP_DAILY_LIMIT "1000000", MONTHLY_CALL_LIMIT "200", SERP_COUNTRY "kr", SERP_HL "ko".
+
+**주의사항**
+
+- 월 200회를 모두 쓰면, **다음 달 1일 09:00(KST, UTC 자정 기준)**까지 전체 사용자가
+  한도 초과 상태가 된다(월간 카운터가 그때 리셋). IP 한도를 풀어도 월간 상한은 공유된다.
+- 원래대로 되돌리려면 **같은 명령에서 `IpDailyLimit=5`로 재배포**한다.
+- 재배포 시 **모든 파라미터를 함께 지정**해야 한다. 누락하면 기본값으로 돌아가고,
+  특히 `AllowedOrigin`은 기본값이 없어 배포가 실패한다.
+
+적용한 명령(참고):
+
+```
+sam deploy --stack-name closeller-mvp --region ap-southeast-2 --resolve-s3 \
+  --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
+  --parameter-overrides AllowedOrigin=https://main.dmcrfb1faombu.amplifyapp.com \
+  UseMockSearch=false SerpTimeoutSeconds=25 SerpCountry=kr SerpHl=ko IpDailyLimit=1000000
+```
