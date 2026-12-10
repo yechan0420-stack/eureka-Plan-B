@@ -160,6 +160,8 @@ Resources:
           - !Ref AllowedOrigin
         AllowMethods:
           - POST
+          - GET
+          - DELETE
           - OPTIONS
         AllowHeaders:
           - Content-Type
@@ -167,6 +169,8 @@ Resources:
           - X-Amz-Date
           - X-Api-Key
           - X-Amz-Security-Token
+          # ARCHIVE 저장 기능: 브라우저 단위 식별자(로그인 없음) 헤더.
+          - X-Client-Id
         MaxAge: 300
 
   # ---------------------------------------------------------------------------
@@ -252,6 +256,36 @@ Resources:
       KeySchema:
         - AttributeName: counterId
           KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # ---------------------------------------------------------------------------
+  # Saved_Table (ARCHIVE 관심 상품 저장) — DynamoDB
+  #   - PK: clientId (String) — 브라우저 단위 UUID v4 구분자(로그인 없음)
+  #   - SK: savedId  (String) — 저장 항목 UUID v4
+  #   - Provisioned 소용량 1/1(무료 한도 대상)
+  #   - TTL: ttl 속성(epoch) 활성 — savedAt + 90일 후 자동 삭제
+  #   - 비키(title/link/image_url/platform/price/currency/price_sort_value/
+  #     match_grade/match_type/source/savedAt/ttl)는 AttributeDefinitions 미포함
+  # ---------------------------------------------------------------------------
+  SavedTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 1
+        WriteCapacityUnits: 1
+      AttributeDefinitions:
+        - AttributeName: clientId
+          AttributeType: S
+        - AttributeName: savedId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: clientId
+          KeyType: HASH
+        - AttributeName: savedId
+          KeyType: RANGE
       TimeToLiveSpecification:
         AttributeName: ttl
         Enabled: true
@@ -401,6 +435,57 @@ Resources:
           - !Ref 'AWS::NoValue'
 
   # ---------------------------------------------------------------------------
+  # Saved_Lambda (ARCHIVE) — `POST/GET /saved`, `DELETE /saved/{savedId}`
+  #   핸들러:   closeller.saved_handler.handler
+  #   역할:     관심 상품 저장/목록/삭제. 외부 검색·S3 없음. SavedTable 만 접근.
+  #   식별:     요청 헤더 X-Client-Id(UUID v4). 로그인 없음(브라우저 단위 구분).
+  #   최소 권한: SavedTable ARN "하나"에 PutItem/Query/DeleteItem 만. 와일드카드 금지.
+  # ---------------------------------------------------------------------------
+  SavedLambda:
+    Type: AWS::Serverless::Function
+    DependsOn: SavedLambdaLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-Saved'
+      CodeUri: backend/src/
+      Handler: closeller.saved_handler.handler
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          SAVED_TABLE: !Ref SavedTable
+      Events:
+        PostSaved:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /saved
+            Method: POST
+        GetSaved:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /saved
+            Method: GET
+        DeleteSaved:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /saved/{savedId}
+            Method: DELETE
+      Policies:
+        # 최소 권한: SavedTable 한 테이블에 저장/조회/삭제 액션만. 와일드카드 없음.
+        - Version: '2012-10-17'
+          Statement:
+            - Sid: SavedDynamoDbReadWrite
+              Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:Query
+                - dynamodb:DeleteItem
+              Resource:
+                - !GetAtt SavedTable.Arn
+
+  # ---------------------------------------------------------------------------
   # CloudWatch 로그 그룹 (Task 18.5) — 로그 보존 14일 (Req 20.6)
   #   Lambda는 호출 시 `/aws/lambda/<FunctionName>` 로그 그룹을 자동 생성하지만,
   #   자동 생성 그룹은 보존 기간이 "무기한(Never expire)"이라 로그가 계속 쌓여 비용이 는다.
@@ -423,15 +508,21 @@ Resources:
       LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-Search'
       RetentionInDays: 14
 
+  SavedLambdaLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-Saved'
+      RetentionInDays: 14
+
   # ---------------------------------------------------------------------------
   # 비용 가드 (Task 18.5) — 상시 켜져 있는 유료 리소스 미정의 (Req 20.9)
   #   이 템플릿은 서버리스/종량제 리소스와 소용량 Provisioned DynamoDB(무료 한도 대상)만 쓴다.
   #   정의된 리소스 전체:
   #     - AWS::Serverless::HttpApi      (요청당 과금, 유휴 시 0)
   #     - AWS::S3::Bucket               (저장/요청당 과금, 1일 Lifecycle 로 보관 최소화)
-  #     - AWS::DynamoDB::Table x2       (Provisioned 1 RCU/1 WCU — 무료 한도 범위의 소용량)
-  #     - AWS::Serverless::Function x2  (호출당 과금, 유휴 시 0 — Provisioned Concurrency 미사용)
-  #     - AWS::Logs::LogGroup x2        (보존 14일로 저장 비용 상한)
+  #     - AWS::DynamoDB::Table x3       (Provisioned 1 RCU/1 WCU — 무료 한도 범위의 소용량)
+  #     - AWS::Serverless::Function x3  (호출당 과금, 유휴 시 0 — Provisioned Concurrency 미사용)
+  #     - AWS::Logs::LogGroup x3        (보존 14일로 저장 비용 상한)
   #   아래 "상시 과금" 리소스 유형은 의도적으로 정의하지 않는다(Req 20.9):
   #     - 컴퓨팅 상주:   AWS::EC2::Instance, AWS::AutoScaling::*, AWS::ECS/EKS 상주 노드
   #     - 관리형 DB:     AWS::RDS::*, AWS::ElastiCache::*, AWS::Redshift::*, AWS::OpenSearchService::*
@@ -458,6 +549,10 @@ Outputs:
     Description: 호출 수 카운터 DynamoDB 테이블 이름 (PK counterId, TTL ttl)
     Value: !Ref CounterTable
 
+  SavedTableName:
+    Description: 관심 상품 저장 DynamoDB 테이블 이름 (PK clientId, SK savedId, TTL ttl)
+    Value: !Ref SavedTable
+
   UploadLambdaArn:
     Description: Upload_Lambda(POST /uploads Presigned POST 발급) 함수 ARN
     Value: !GetAtt UploadLambda.Arn
@@ -465,3 +560,7 @@ Outputs:
   SearchLambdaArn:
     Description: Search_Lambda(POST /search 검색 파이프라인) 함수 ARN
     Value: !GetAtt SearchLambda.Arn
+
+  SavedLambdaArn:
+    Description: Saved_Lambda(POST/GET /saved, DELETE /saved/{savedId}) 함수 ARN
+    Value: !GetAtt SavedLambda.Arn

@@ -38,6 +38,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   VALIDATION_FAILED:
     '이미지를 확인할 수 없습니다. JPG/PNG/WEBP, 10MB 이하 파일을 사용해 주세요.',
   INTERNAL_ERROR: '일시적인 오류가 발생했습니다. 다시 시도해 주세요.',
+  SAVED_LIMIT:
+    '관심 상품은 최대 50개까지 저장할 수 있습니다. 기존 항목을 삭제한 뒤 다시 시도해 주세요.',
 }
 
 /**

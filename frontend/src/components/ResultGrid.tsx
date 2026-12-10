@@ -24,9 +24,13 @@ interface ResultGridProps {
   readonly renderBadge?: (result: NormalizedResult) => ReactNode
   /** 각 결과의 구매 버튼 등 추가 액션(task 22.2). 미지정 시 없음. */
   readonly renderPurchase?: (result: NormalizedResult) => ReactNode
+  /** 각 결과의 관심 상품 저장 동작(ARCHIVE). 미지정 시 저장 버튼 없음. */
+  readonly renderSave?: (
+    result: NormalizedResult,
+  ) => { onSave: (r: NormalizedResult) => void; state?: 'idle' | 'saving' | 'saved' } | undefined
 }
 
-function ResultGrid({ results, renderBadge, renderPurchase }: ResultGridProps) {
+function ResultGrid({ results, renderBadge, renderPurchase, renderSave }: ResultGridProps) {
   return (
     <div data-testid="results-grid" className="editorial-grid">
       {results.map((result, index) => (
@@ -37,6 +41,7 @@ function ResultGrid({ results, renderBadge, renderPurchase }: ResultGridProps) {
           result={result}
           badgeSlot={renderBadge?.(result)}
           purchaseSlot={renderPurchase?.(result)}
+          save={renderSave?.(result)}
         />
       ))}
     </div>

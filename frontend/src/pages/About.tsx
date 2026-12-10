@@ -29,6 +29,21 @@ function About() {
           실제 일치 정도를 정밀하게 보장하지 않습니다.
         </p>
       </div>
+
+      <div className="flex flex-col gap-3">
+        <h2 className="text-2xl font-bold tracking-tightest md:text-3xl">
+          알려진 한계 · 관심 상품 저장
+        </h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-text/70 md:text-base">
+          ARCHIVE의 관심 상품 저장은 <strong>로그인(인증)이 아니라</strong> 브라우저
+          단위 구분입니다. 처음 방문 시 브라우저에 임의의 식별자(clientId)를 만들어
+          저장하고, 저장 요청에 함께 보냅니다. 따라서 다른 브라우저·기기·시크릿
+          창에서는 다른 사용자로 취급되어 저장 목록이 보이지 않고, 브라우저 저장소를
+          지우면 연결이 끊깁니다. 이 식별자는 위조할 수 있어 민감한 접근 제어
+          용도로는 쓰지 않으며, 저장되는 값도 공개된 상품 정보(제목·링크·가격 등)뿐
+          입니다.
+        </p>
+      </div>
     </section>
   )
 }

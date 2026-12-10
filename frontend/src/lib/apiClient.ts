@@ -30,7 +30,10 @@
 
 import type {
   ApiErrorBody,
+  ListSavedResponse,
   RequestUploadResponse,
+  SaveItemBody,
+  SaveItemResponse,
   SearchResponse,
   UploadContentType,
 } from './apiTypes'
@@ -38,13 +41,18 @@ import type {
 export type {
   ApiErrorBody,
   ApiErrorCode,
+  ListSavedResponse,
   NormalizedResult,
   PresignedPost,
   RequestUploadResponse,
+  SaveItemBody,
+  SaveItemResponse,
+  SavedItem,
   SearchResponse,
   UploadContentType,
 } from './apiTypes'
 
+import { getClientId } from './clientId'
 import {
   isMockEnabled,
   mockRequestUpload,
@@ -231,5 +239,51 @@ export async function runSearch(
   const { objectKey, upload } = await requestUpload(contentType)
   await uploadToS3({ url: upload.url, fields: { ...upload.fields } }, croppedFile)
   return search(objectKey, clientRequestId)
+}
+
+/* -------------------------------------------------------------------------- */
+/* ARCHIVE 관심 상품 저장 API (/saved)                                        */
+/* -------------------------------------------------------------------------- */
+
+/** 저장 API 라우트. */
+export const SAVED_PATH = '/saved'
+
+/**
+ * 우리 백엔드 저장 API 호출용 공통 fetch. 브라우저 단위 식별자 `X-Client-Id`
+ * 헤더를 자동 첨부한다(로그인 없음). JSON 본문이 있으면 Content-Type 도 설정한다.
+ * 외부 검색 API Key 는 절대 포함하지 않는다(Req 21.5).
+ */
+async function savedFetch<T>(
+  path: string,
+  init: { method: string; body?: unknown },
+): Promise<T> {
+  const headers: Record<string, string> = { 'X-Client-Id': getClientId() }
+  let body: string | undefined
+  if (init.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(init.body)
+  }
+  const res = await fetch(endpoint(path), { method: init.method, headers, body })
+  return parseJsonOrThrow<T>(res)
+}
+
+/** 저장 API 네임스페이스: 저장/목록/삭제. 각 호출에 X-Client-Id 자동 첨부. */
+export const savedApi = {
+  /** `POST /saved` — 검색 결과를 관심 상품으로 저장한다. */
+  async save(body: SaveItemBody): Promise<SaveItemResponse> {
+    return savedFetch<SaveItemResponse>(SAVED_PATH, { method: 'POST', body })
+  },
+
+  /** `GET /saved` — 저장 목록(최신순)을 가져온다. */
+  async list(): Promise<ListSavedResponse> {
+    return savedFetch<ListSavedResponse>(SAVED_PATH, { method: 'GET' })
+  },
+
+  /** `DELETE /saved/{savedId}` — 저장 항목을 삭제한다. */
+  async remove(savedId: string): Promise<void> {
+    await savedFetch<unknown>(`${SAVED_PATH}/${encodeURIComponent(savedId)}`, {
+      method: 'DELETE',
+    })
+  },
 }
 

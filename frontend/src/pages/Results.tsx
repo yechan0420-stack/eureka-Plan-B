@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import ResultGrid from '../components/ResultGrid'
+import { savedApi } from '../lib/apiClient'
+import type { NormalizedResult } from '../lib/apiTypes'
 import SortControls from '../components/SortControls'
 import FilterControls from '../components/FilterControls'
 import TestDataBadge from '../components/TestDataBadge'
@@ -84,6 +86,37 @@ function Results() {
     [baseResults, sortOption],
   )
 
+  // 관심 상품 저장(ARCHIVE): link 기준으로 저장 상태를 추적한다.
+  // 'saving'(저장 중) → 'saved'(저장됨). MOCK 결과는 ProductCard 가 비활성화한다.
+  const [saveStates, setSaveStates] = useState<Record<string, 'saving' | 'saved'>>({})
+
+  const handleSave = useCallback(async (result: NormalizedResult) => {
+    const link = result.link
+    setSaveStates((prev) => ({ ...prev, [link]: 'saving' }))
+    try {
+      await savedApi.save({
+        title: result.title,
+        link: result.link,
+        image_url: result.image_url,
+        platform: result.platform,
+        price: result.price,
+        currency: result.currency,
+        price_sort_value: result.price_sort_value,
+        match_grade: result.match_grade,
+        match_type: result.match_type,
+        source: result.source,
+      })
+      setSaveStates((prev) => ({ ...prev, [link]: 'saved' }))
+    } catch {
+      // 실패 시 상태를 idle 로 되돌려 재시도할 수 있게 한다.
+      setSaveStates((prev) => {
+        const next = { ...prev }
+        delete next[link]
+        return next
+      })
+    }
+  }, [])
+
   return (
     <section className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
@@ -128,6 +161,10 @@ function Results() {
             renderPurchase={(result) => (
               <PurchaseButton source={result.source} link={result.link} />
             )}
+            renderSave={(result) => ({
+              onSave: handleSave,
+              state: saveStates[result.link] ?? 'idle',
+            })}
           />
         </div>
       ) : (

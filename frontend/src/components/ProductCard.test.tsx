@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NormalizedResult } from '../lib/apiTypes'
 import ProductCard, { formatKrwPrice, shouldAppendCurrency } from './ProductCard'
 import ResultGrid from './ResultGrid'
@@ -208,6 +208,47 @@ describe('원화 가격 렌더 — "43,000원" 형식 (PriceLine)', () => {
     render(<ProductCard result={priceResult('미확인', null, null)} />)
     expect(screen.getByTestId('product-price-value').textContent).toBe('미확인')
     expect(screen.queryByTestId('product-currency')).toBeNull()
+  })
+})
+
+describe('관심 상품 저장 버튼 (ARCHIVE)', () => {
+  afterEach(() => cleanup())
+
+  it('save 프롭을 넘기면 저장 버튼이 보이고 클릭 시 onSave 가 결과와 함께 호출된다', () => {
+    const onSave = vi.fn()
+    render(<ProductCard result={withPriceAndBrand} save={{ onSave }} />)
+    const btn = screen.getByTestId('product-save') as HTMLButtonElement
+    expect(btn.disabled).toBe(false)
+    expect(btn.textContent).toBe('저장')
+    fireEvent.click(btn)
+    expect(onSave).toHaveBeenCalledWith(withPriceAndBrand)
+  })
+
+  it('save 프롭이 없으면 저장 버튼이 없다', () => {
+    render(<ProductCard result={withPriceAndBrand} />)
+    expect(screen.queryByTestId('product-save')).toBeNull()
+  })
+
+  it('MOCK 결과는 저장 버튼이 비활성화된다(데이터 정직성)', () => {
+    const mockResult = { ...withPriceAndBrand, source: 'MOCK' as const }
+    render(<ProductCard result={mockResult} save={{ onSave: () => {} }} />)
+    expect((screen.getByTestId('product-save') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('state=saving 이면 "저장 중…", saved 면 "저장됨"으로 바뀌고 비활성화된다', () => {
+    const { rerender } = render(
+      <ProductCard result={withPriceAndBrand} save={{ onSave: () => {}, state: 'saving' }} />,
+    )
+    let btn = screen.getByTestId('product-save') as HTMLButtonElement
+    expect(btn.textContent).toBe('저장 중…')
+    expect(btn.disabled).toBe(true)
+
+    rerender(
+      <ProductCard result={withPriceAndBrand} save={{ onSave: () => {}, state: 'saved' }} />,
+    )
+    btn = screen.getByTestId('product-save') as HTMLButtonElement
+    expect(btn.textContent).toBe('저장됨')
+    expect(btn.disabled).toBe(true)
   })
 })
 

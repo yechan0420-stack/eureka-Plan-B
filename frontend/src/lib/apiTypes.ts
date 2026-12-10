@@ -110,7 +110,7 @@ export interface ApiErrorBody {
   readonly message: string
 }
 
-/** 백엔드 오류 코드(design.md 오류 코드표). */
+/** 백엔드 오류 코드(design.md 오류 코드표 + ARCHIVE 저장). */
 export type ApiErrorCode =
   | 'UPLOAD_FAILED'
   | 'VALIDATION_FAILED'
@@ -118,3 +118,52 @@ export type ApiErrorCode =
   | 'NO_RESULTS'
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR'
+  | 'SAVED_LIMIT'
+
+/* -------------------------------------------------------------------------- */
+/* ARCHIVE 관심 상품 저장 (/saved)                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 저장된 관심 상품 항목(SavedLambda 응답). 검색 결과(NormalizedResult)에 있던
+ * 값만 담으며(데이터 정직성), 서버가 savedId/savedAt 을 부여한다. region/brand 는
+ * 저장 대상이 아니므로 포함하지 않는다.
+ */
+export interface SavedItem {
+  readonly savedId: string
+  readonly savedAt: number
+  readonly title: string
+  readonly link: string
+  readonly image_url: string
+  readonly platform: string
+  readonly price: string
+  readonly currency: string | null
+  readonly price_sort_value: number | null
+  readonly match_grade: ResultMatchGrade
+  readonly match_type: ResultMatchType
+  readonly source: ResultSource
+}
+
+/** `POST /saved` 요청 본문 — 검색 결과에서 저장 허용 필드만 보낸다. */
+export interface SaveItemBody {
+  readonly title: string
+  readonly link: string
+  readonly image_url: string
+  readonly platform: string
+  readonly price: string
+  readonly currency: string | null
+  readonly price_sort_value: number | null
+  readonly match_grade: ResultMatchGrade
+  readonly match_type: ResultMatchType
+  readonly source: ResultSource
+}
+
+/** `POST /saved` 성공 응답. */
+export interface SaveItemResponse {
+  readonly item: SavedItem
+}
+
+/** `GET /saved` 성공 응답(최신순). */
+export interface ListSavedResponse {
+  readonly items: readonly SavedItem[]
+}

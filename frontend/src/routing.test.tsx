@@ -40,9 +40,12 @@ describe('client-side routing (task 19.1)', () => {
     expect(screen.getByTestId('results-grid')).toBeTruthy()
   })
 
-  it('ARCHIVE(/archive) shows only a COMING SOON notice', () => {
+  it('ARCHIVE(/archive) renders the saved-items screen (no longer COMING SOON)', () => {
     renderAt('/archive')
-    expect(screen.getByText('COMING SOON')).toBeTruthy()
+    // ARCHIVE 는 이제 저장 목록 화면이다. 제목 'ARCHIVE' 가 보이고,
+    // 더 이상 'COMING SOON' 플레이스홀더가 아니다.
+    expect(screen.getByRole('heading', { name: 'ARCHIVE' })).toBeTruthy()
+    expect(screen.queryByText('COMING SOON')).toBeNull()
   })
 
   it('ABOUT(/about) states Match_Grade is a type/ranking heuristic (Req 11.7)', () => {

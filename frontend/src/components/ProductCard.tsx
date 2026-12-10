@@ -38,6 +38,17 @@ interface ProductCardProps {
    * 22.1 범위에서는 채우지 않는다.
    */
   readonly purchaseSlot?: ReactNode
+  /**
+   * 관심 상품 저장(ARCHIVE) 동작. 지정하면 카드에 "저장" 버튼이 나타난다.
+   * RESULTS 화면에서만 넘기고, ARCHIVE 목록에서는 넘기지 않는다(저장 버튼 없음).
+   * MOCK 결과는 저장할 수 없으므로 버튼이 비활성화된다(데이터 정직성).
+   */
+  readonly save?: {
+    /** 저장 버튼 클릭 시 호출. */
+    readonly onSave: (result: NormalizedResult) => void
+    /** 저장 진행 상태: idle(기본)·saving(저장 중)·saved(저장됨). */
+    readonly state?: 'idle' | 'saving' | 'saved'
+  }
 }
 
 /** 동일/유사 배지의 표시 문구는 match_type 값을 그대로 쓴다(단순 표시). */
@@ -161,7 +172,37 @@ function PriceLine({
   )
 }
 
-function ProductCard({ result, badgeSlot, purchaseSlot }: ProductCardProps) {
+/**
+ * 관심 상품 저장 버튼. MOCK 결과는 저장할 수 없어 비활성화한다(데이터 정직성).
+ * 저장됨 상태면 "저장됨"으로 바뀌고 비활성화된다.
+ */
+function SaveButton({
+  result,
+  save,
+}: {
+  result: NormalizedResult
+  save: NonNullable<ProductCardProps['save']>
+}) {
+  const state = save.state ?? 'idle'
+  const isMock = result.source === 'MOCK'
+  const disabled = isMock || state === 'saving' || state === 'saved'
+  const label =
+    state === 'saving' ? '저장 중…' : state === 'saved' ? '저장됨' : '저장'
+  return (
+    <button
+      type="button"
+      data-testid="product-save"
+      disabled={disabled}
+      aria-pressed={state === 'saved'}
+      onClick={() => save.onSave(result)}
+      className="inline-flex items-center border border-text/40 px-3 py-1.5 text-[0.65rem] font-bold uppercase tracking-tightest text-text/80 transition-colors duration-300 ease-editorial hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {label}
+    </button>
+  )
+}
+
+function ProductCard({ result, badgeSlot, purchaseSlot, save }: ProductCardProps) {
   return (
     <article
       data-testid="product-card"
@@ -229,6 +270,8 @@ function ProductCard({ result, badgeSlot, purchaseSlot }: ProductCardProps) {
           >
             원본 이동
           </a>
+          {/* 관심 상품 저장 버튼(ARCHIVE). save 프롭을 넘긴 경우에만 표시. */}
+          {save ? <SaveButton result={result} save={save} /> : null}
           {/* 구매 버튼 등 (task 22.2). 미지정 시 아무것도 렌더하지 않는다. */}
           {purchaseSlot ? (
             <div data-testid="product-purchase-slot">{purchaseSlot}</div>
