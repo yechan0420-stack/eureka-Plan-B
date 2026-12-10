@@ -97,11 +97,57 @@ export function shouldAppendCurrency(
 }
 
 /**
- * 가격 표시. price 는 SerpApi 원문을 보존한 포맷 문자열이거나 "미확인" 이므로
- * 그대로 노출하고(Req 14.2, 9.5, 데이터 정직성), 통화가 아직 표기되지 않은
- * 경우에만 currency 를 옆에 덧붙인다(중복 통화 표기 방지).
+ * 원화(₩/KRW) 가격을 "43,000원" 형식으로 표시용 문자열로 만든다(표시 전용).
+ *
+ * 적용 조건(모두 만족할 때만 포맷 문자열 반환, 아니면 null):
+ *   - currency 가 "₩" 또는 "KRW"
+ *   - priceSortValue 가 유한한 숫자
+ *
+ * 표시 = priceSortValue 를 ko-KR 천 단위 쉼표로 포맷한 값 + "원".
+ * 원문 price 끝에 "*"(SerpApi 가 붙이는 근사/부가 표시)가 있으면 그대로 뒤에
+ * 덧붙인다(예: "43,000원*"). 원문 표시를 임의로 지우지 않는다(데이터 정직성).
+ *
+ * 숫자 변환은 price_sort_value(백엔드가 파싱한 값)만 사용하며, price 원문
+ * 문자열의 숫자를 재파싱하지 않는다 — 값을 지어내거나 바꾸지 않기 위함이다.
  */
-function PriceLine({ price, currency }: { price: string; currency: string | null }) {
+export function formatKrwPrice(
+  price: string,
+  currency: string | null,
+  priceSortValue: number | null,
+): string | null {
+  const isKrw = currency === '₩' || currency === 'KRW'
+  if (!isKrw) return null
+  if (priceSortValue === null || !Number.isFinite(priceSortValue)) return null
+  const suffix = price.trimEnd().endsWith('*') ? '*' : ''
+  return `${priceSortValue.toLocaleString('ko-KR')}원${suffix}`
+}
+
+/**
+ * 가격 표시.
+ *   - 원화(₩/KRW)이고 price_sort_value 가 숫자면 "43,000원" 형식으로 표시한다
+ *     (원문 끝의 "*"는 보존). 이때 currency 를 따로 덧붙이지 않는다.
+ *   - 그 외에는 price 원문을 그대로 노출하고(Req 14.2, 9.5, 데이터 정직성),
+ *     통화가 아직 표기되지 않은 경우에만 currency 를 옆에 덧붙인다(중복 방지).
+ *   - "미확인"은 그대로 "미확인".
+ */
+function PriceLine({
+  price,
+  currency,
+  priceSortValue,
+}: {
+  price: string
+  currency: string | null
+  priceSortValue: number | null
+}) {
+  const krw = formatKrwPrice(price, currency, priceSortValue)
+  if (krw !== null) {
+    return (
+      <p data-testid="product-price" className="text-sm font-bold text-text">
+        <span data-testid="product-price-value">{krw}</span>
+      </p>
+    )
+  }
+
   const appendCurrency = shouldAppendCurrency(price, currency)
   return (
     <p data-testid="product-price" className="text-sm font-bold text-text">
@@ -158,8 +204,12 @@ function ProductCard({ result, badgeSlot, purchaseSlot }: ProductCardProps) {
           {result.title}
         </h3>
 
-        {/* 가격 + 통화 또는 "미확인" (Req 14.2) */}
-        <PriceLine price={result.price} currency={result.currency} />
+        {/* 가격 + 통화 또는 "미확인" (Req 14.2). 원화는 "43,000원" 형식으로 표시. */}
+        <PriceLine
+          price={result.price}
+          currency={result.currency}
+          priceSortValue={result.price_sort_value}
+        />
 
         {/* 동일/유사 배지 · Match_Grade 배지 (Req 14.2) */}
         <div className="flex flex-wrap items-center gap-2">

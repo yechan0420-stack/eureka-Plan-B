@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { NormalizedResult } from '../lib/apiTypes'
-import ProductCard, { shouldAppendCurrency } from './ProductCard'
+import ProductCard, { formatKrwPrice, shouldAppendCurrency } from './ProductCard'
 import ResultGrid from './ResultGrid'
 
 // task 22.1 ResultGrid/ProductCard 예시 테스트 (Req 14.1~14.4).
@@ -57,9 +57,9 @@ describe('ProductCard (task 22.1)', () => {
       withPriceAndBrand.platform,
     )
 
-    // 가격 (Req 14.2). price 에 이미 '₩' 기호가 있으므로 currency("KRW")를
-    // 중복 표기하지 않는다(통화 중복 버그 수정).
-    expect(screen.getByTestId('product-price-value').textContent).toBe('₩129,000')
+    // 가격 (Req 14.2). 원화(KRW)이고 price_sort_value 가 숫자이므로
+    // "129,000원" 형식으로 표시하고 currency 는 덧붙이지 않는다.
+    expect(screen.getByTestId('product-price-value').textContent).toBe('129,000원')
     expect(screen.queryByTestId('product-currency')).toBeNull()
 
     // 동일/유사 배지 + Match_Grade (Req 14.2)
@@ -116,11 +116,38 @@ describe('가격 통화 중복 표기 방지 (shouldAppendCurrency)', () => {
   })
 })
 
+describe('원화 가격 포맷 (formatKrwPrice)', () => {
+  it('("₩43,000*","₩",43000) → "43,000원*" (원문 * 보존)', () => {
+    expect(formatKrwPrice('₩43,000*', '₩', 43000)).toBe('43,000원*')
+  })
+
+  it('("₩98,450","KRW",98450) → "98,450원"', () => {
+    expect(formatKrwPrice('₩98,450', 'KRW', 98450)).toBe('98,450원')
+  })
+
+  it('("$120.00","USD",120) → null (원화 아님 → 원문 사용)', () => {
+    expect(formatKrwPrice('$120.00', 'USD', 120)).toBeNull()
+  })
+
+  it('("미확인",null,null) → null (원화 아님 → 원문 사용)', () => {
+    expect(formatKrwPrice('미확인', null, null)).toBeNull()
+  })
+
+  it('원화지만 price_sort_value 가 null 이면 null (원문 사용)', () => {
+    expect(formatKrwPrice('₩25,760*', '₩', null)).toBeNull()
+    expect(formatKrwPrice('₩25,760*', 'KRW', null)).toBeNull()
+  })
+})
+
 describe('가격 렌더 — 통화 중복 방지 (PriceLine)', () => {
   afterEach(() => cleanup())
 
-  function priceResult(price: string, currency: string | null): NormalizedResult {
-    return { ...noPriceNoBrand, price, currency }
+  function priceResult(
+    price: string,
+    currency: string | null,
+    priceSortValue: number | null = null,
+  ): NormalizedResult {
+    return { ...noPriceNoBrand, price, currency, price_sort_value: priceSortValue }
   }
 
   it('("₩25,760*","₩") → 기호 한 번만, 원문(*)은 보존', () => {
@@ -143,6 +170,42 @@ describe('가격 렌더 — 통화 중복 방지 (PriceLine)', () => {
 
   it('("미확인",null) → "미확인"만', () => {
     render(<ProductCard result={priceResult('미확인', null)} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('미확인')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
+  })
+})
+
+describe('원화 가격 렌더 — "43,000원" 형식 (PriceLine)', () => {
+  afterEach(() => cleanup())
+
+  function priceResult(
+    price: string,
+    currency: string | null,
+    priceSortValue: number | null,
+  ): NormalizedResult {
+    return { ...noPriceNoBrand, price, currency, price_sort_value: priceSortValue }
+  }
+
+  it('("₩43,000*","₩",43000) → "43,000원*"', () => {
+    render(<ProductCard result={priceResult('₩43,000*', '₩', 43000)} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('43,000원*')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
+  })
+
+  it('("₩98,450","KRW",98450) → "98,450원"', () => {
+    render(<ProductCard result={priceResult('₩98,450', 'KRW', 98450)} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('98,450원')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
+  })
+
+  it('("$120.00","USD",120) → "$120.00" (원문 그대로)', () => {
+    render(<ProductCard result={priceResult('$120.00', 'USD', 120)} />)
+    expect(screen.getByTestId('product-price-value').textContent).toBe('$120.00')
+    expect(screen.queryByTestId('product-currency')).toBeNull()
+  })
+
+  it('("미확인",null,null) → "미확인"', () => {
+    render(<ProductCard result={priceResult('미확인', null, null)} />)
     expect(screen.getByTestId('product-price-value').textContent).toBe('미확인')
     expect(screen.queryByTestId('product-currency')).toBeNull()
   })
