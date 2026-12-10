@@ -91,6 +91,26 @@ SOURCE_MOCK: str = "MOCK"
 # Presigned GET 유효 시간: 5분(300초). SerpApi 이미지 접근 전용(Req 8.1, design.md 보안 설계).
 PRESIGNED_GET_EXPIRY_SECONDS: int = 300
 
+# SerpApi HTTP 타임아웃 기본값(초). Lambda Timeout(29초)보다 작게 두어, Lambda가
+# 강제 종료되기 전에 serp_client가 TimeoutError를 던지고 SEARCH_TIMEOUT(504) 응답과
+# finally의 원본 삭제가 실행되게 한다(Req 17.2, 12.1).
+DEFAULT_SERP_TIMEOUT_SECONDS: float = 25.0
+
+
+def _read_serp_timeout(raw: Optional[str]) -> float:
+    """환경변수 SERP_TIMEOUT_SECONDS 문자열을 양수 float로 파싱한다.
+
+    값이 없거나 숫자가 아니거나 0 이하이면 기본값을 쓴다(잘못된 설정으로 타임아웃이
+    0/음수가 되어 즉시 실패하는 것을 막는다).
+    """
+    if raw is None:
+        return DEFAULT_SERP_TIMEOUT_SECONDS
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_SERP_TIMEOUT_SECONDS
+    return value if value > 0 else DEFAULT_SERP_TIMEOUT_SECONDS
+
 
 class SearchError(Exception):
     """파이프라인 내부에서 오류 응답으로 매핑되는 예외.
@@ -243,6 +263,7 @@ def run_search_pipeline(
     presign_get: Optional[Callable[[Any, str, str, int], str]] = None,
     serp_country: Optional[str] = None,
     serp_hl: Optional[str] = None,
+    serp_timeout: Optional[float] = None,
     now: Optional[int] = None,
 ) -> PipelineResult:
     """검색 파이프라인 본체(의존성 주입). 성공 시 `PipelineResult`를 반환한다.
@@ -267,6 +288,10 @@ def run_search_pipeline(
       load_object: (s3_client, bucket, key) → (bytes, size) 로더. 기본은 S3 head/get.
       presign_get: (s3_client, bucket, key, expires_in) → url. 기본은 boto3 presign.
       serp_country / serp_hl: SerpApi 선택 파라미터(있을 때만 전달).
+      serp_timeout: SerpApi HTTP 타임아웃(초). None이면 serp_client 기본값을 쓴다.
+        Lambda Timeout보다 작게 설정해, Lambda가 강제 종료되기 전에 serp_client가
+        TimeoutError를 던지고 SEARCH_TIMEOUT(504) 응답·원본 삭제(finally)가 실행되게
+        한다(Req 17.2, 12.1).
       now: 현재 epoch 초(캐시 TTL·카운터 키 기간 계산용). 미지정 시 실제 시각.
 
     예외:
@@ -276,6 +301,11 @@ def run_search_pipeline(
     effective_now = int(time.time()) if now is None else int(now)
     effective_load_object = load_object or _load_object_bytes_default
     effective_presign_get = presign_get or _presign_get_default
+    # 타임아웃 미지정 시 serp_client 기본값을 쓴다. Lambda Timeout 안에서 끝나도록
+    # handler가 SERP_TIMEOUT_SECONDS를 읽어 넘긴다(Req 17.2).
+    effective_serp_timeout = (
+        serp_client.DEFAULT_TIMEOUT_SECONDS if serp_timeout is None else serp_timeout
+    )
 
     body = _parse_body(event)
     object_key = body.get("objectKey")
@@ -370,7 +400,14 @@ def run_search_pipeline(
             s3_client, bucket, object_key, PRESIGNED_GET_EXPIRY_SECONDS
         )
 
-        # --- 6단계: SerpApi 호출(주입된 http_get만). 시간 초과는 SEARCH_TIMEOUT으로 매핑. ---
+        # --- 6단계: SerpApi 호출(주입된 http_get만). 오류는 안정적 코드로 매핑. ---
+        # 매핑(공식 문서로 확인된 것만, Req 8.5·17.x):
+        #   - TimeoutError(= urllib 타임아웃 변환)        → SEARCH_TIMEOUT(504)
+        #   - SerpRateLimitedError(HTTP 429)             → RATE_LIMITED(429)
+        #   - SerpAuthError(HTTP 401, 잘못된 키)          → INTERNAL_ERROR(502) (서버 설정 문제)
+        #   - SerpApiError(응답 "error" 필드)             → NO_RESULTS(200)
+        #   - 그 외 예외                                   → INTERNAL_ERROR(502)
+        # 더 구체적인 예외를 먼저 잡는다(서브클래스 순서).
         try:
             visual_matches = serp_client.search_visual_matches(
                 image_url=image_url,
@@ -378,11 +415,24 @@ def run_search_pipeline(
                 country=serp_country,
                 hl=serp_hl,
                 http_get=serp_http_get,
+                timeout=effective_serp_timeout,
             )
         except TimeoutError as exc:
             raise SearchError(
                 ERROR_SEARCH_TIMEOUT, 504, "검색 시간이 초과되었습니다."
             ) from exc
+        except serp_client.SerpRateLimitedError as exc:
+            raise SearchError(
+                ERROR_RATE_LIMITED, 429, "검색 요청 한도를 초과했습니다."
+            ) from exc
+        except serp_client.SerpAuthError as exc:
+            # 잘못된 api_key는 사용자가 해결할 수 없는 서버 설정 문제 → 내부 오류.
+            raise SearchError(
+                ERROR_INTERNAL_ERROR, 502, "검색 처리 중 오류가 발생했습니다."
+            ) from exc
+        except serp_client.SerpApiError as exc:
+            # 응답의 "error" 필드: 매칭 결과 없음 계열로 본다(Req 17.3).
+            raise SearchError(ERROR_NO_RESULTS, 200, "검색 결과가 없습니다.") from exc
         except SearchError:
             raise
         except Exception as exc:  # noqa: BLE001 - 외부 호출 실패는 내부 오류로 매핑
@@ -478,6 +528,10 @@ def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
       COUNTER_TABLE          — Counter_Table 이름(필수).
       USE_MOCK_SEARCH        — "true"면 Mock 모드(외부 미호출, Req 19.1).
       SERP_API_KEY_SSM_PARAM — SerpApi Key가 저장된 SSM 파라미터 이름(실 호출 시).
+      SERP_TIMEOUT_SECONDS   — SerpApi HTTP 타임아웃 초(기본 25). Lambda Timeout(29초)
+                               보다 작게 두어, Lambda 강제 종료 전에 504로 매핑되게 한다.
+      SERP_COUNTRY           — SerpApi 선택 파라미터 country(기본 "kr").
+      SERP_HL                — SerpApi 선택 파라미터 hl(기본 "ko").
       AWS_REGION             — 리전(선택, boto3 기본 해석).
       MONTHLY_CALL_LIMIT / IP_DAILY_LIMIT — 호출 상한(rate_limit이 환경변수에서 읽음).
 
@@ -509,6 +563,12 @@ def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     # 경로에서만 SSM/네트워크를 건드리도록 지연 콜러블로 구성한다(Req 8.4, 23.1).
     ssm_param = os.environ.get("SERP_API_KEY_SSM_PARAM", "")
 
+    # SerpApi 선택 파라미터·타임아웃을 환경변수에서 읽어 파이프라인에 전달한다.
+    # country/hl은 SerpApi Google Lens 공식 문서에 있는 선택 파라미터만 사용한다(Req 8.5).
+    serp_country = os.environ.get("SERP_COUNTRY", "kr")
+    serp_hl = os.environ.get("SERP_HL", "ko")
+    serp_timeout = _read_serp_timeout(os.environ.get("SERP_TIMEOUT_SECONDS"))
+
     def _api_key_loader() -> str:
         return serp_client.load_api_key_from_ssm(ssm_param, region_name=region_name)
 
@@ -524,6 +584,9 @@ def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
             use_mock=use_mock,
             monthly_limit=rate_limit.monthly_limit_from_env(),
             ip_daily_limit=rate_limit.ip_daily_limit_from_env(),
+            serp_country=serp_country,
+            serp_hl=serp_hl,
+            serp_timeout=serp_timeout,
         )
     except SearchError as error:
         return _error_response(error)

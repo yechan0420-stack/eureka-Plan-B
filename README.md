@@ -73,6 +73,9 @@ Copy-Item .env.example .env
 | `THROTTLE_BURST` | API Gateway 순간 버스트 허용량(허용 범위 1~10,000) | `5` |
 | `USE_MOCK_SEARCH` | `true`면 외부 SerpApi를 호출하지 않고 고정 MOCK 데이터 반환 | `false` |
 | `SERP_API_KEY_SSM_PARAM` | SerpApi Key가 저장된 SSM Parameter Store 파라미터 **경로**(Key 값 아님) | `/closeller/serpapi/api-key` |
+| `SERP_TIMEOUT_SECONDS` | SerpApi HTTP 타임아웃(초). Lambda Timeout(29초)보다 작게 둬야 504로 매핑됨 | `25` |
+| `SERP_COUNTRY` | SerpApi Google Lens `country` 선택 파라미터(공식 문서 허용 값만) | `kr` |
+| `SERP_HL` | SerpApi Google Lens `hl`(언어) 선택 파라미터(공식 문서 허용 값만) | `ko` |
 | `VITE_API_BASE_URL` | 프론트엔드가 호출할 백엔드 API 베이스 URL(배포 후 API Gateway 엔드포인트로 교체) | — |
 
 > 🔒 **보안**: API Key와 AWS 자격 증명은 코드·커밋·로그 어디에도 넣지 않습니다.

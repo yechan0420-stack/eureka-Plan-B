@@ -19,8 +19,11 @@ Parameters:
   # 예: https://main.dxxxx.amplifyapp.com
   AllowedOrigin:
     Type: String
-    Description: Image_Bucket CORS 허용 출처(Origin). 프론트엔드가 호스팅되는 출처를 주입한다 (Req 20.1).
-    Default: '*'
+    # 기본값을 두지 않는다: '*'로 모든 출처가 열리는 것을 막기 위해, 배포 시 반드시
+    # 실제 프론트 출처를 명시하도록 강제한다(Req 20.1). 값을 주지 않으면 배포가 실패한다.
+    AllowedPattern: '^https?://.+'
+    ConstraintDescription: 'http(s)://로 시작하는 실제 출처를 지정해야 합니다(예: https://main.dxxxx.amplifyapp.com). "*"는 허용하지 않습니다.'
+    Description: Image_Bucket·HTTP API CORS 허용 출처(Origin). 프론트엔드가 호스팅되는 출처를 배포 시 반드시 주입한다. 기본값 없음 (Req 20.1).
 
   # ---------------------------------------------------------------------------
   # Lambda 파라미터 (Task 18.3)
@@ -68,6 +71,29 @@ Parameters:
     MinValue: 1
     MaxValue: 1000000
     Description: IP별 일일 SerpApi 호출 상한 (환경변수 IP_DAILY_LIMIT, Req 7.4).
+
+  # SerpApi HTTP 타임아웃(초). Search_Lambda 환경변수 SERP_TIMEOUT_SECONDS 로 주입.
+  # Lambda Timeout(29초)보다 작아야 Lambda 강제 종료 전에 504로 매핑된다(Req 17.2).
+  SerpTimeoutSeconds:
+    Type: Number
+    Default: 25
+    MinValue: 1
+    MaxValue: 29
+    Description: SerpApi HTTP 타임아웃(초). Lambda Timeout 29초보다 작게. 기본 25 (환경변수 SERP_TIMEOUT_SECONDS).
+
+  # SerpApi Google Lens 선택 파라미터 country(기본 kr). 공식 문서의 country 값만 쓴다.
+  # (허용 값 목록은 SerpApi Google Lens 공식 문서 https://serpapi.com/google-lens-api 를 따른다.
+  #  문서로 전체 허용 값을 확정하지 못해 AllowedValues 로 제한하지 않는다 — "확인 필요".)
+  SerpCountry:
+    Type: String
+    Default: kr
+    Description: SerpApi Google Lens country 파라미터(기본 kr). 공식 문서 허용 값만 사용 (환경변수 SERP_COUNTRY).
+
+  # SerpApi Google Lens 선택 파라미터 hl(기본 ko, 인터페이스 언어).
+  SerpHl:
+    Type: String
+    Default: ko
+    Description: SerpApi Google Lens hl(언어) 파라미터(기본 ko). 공식 문서 허용 값만 사용 (환경변수 SERP_HL).
 
   # ---------------------------------------------------------------------------
   # API Gateway HTTP API 스로틀 파라미터 (Task 18.4)
@@ -297,7 +323,9 @@ Resources:
       FunctionName: !Sub '${AWS::StackName}-Search'
       CodeUri: backend/src/
       Handler: closeller.handler.handler
-      Timeout: 10
+      # SerpApi 호출(기본 타임아웃 25초)을 포함하므로, Lambda가 먼저 강제 종료되지
+      # 않도록 29초로 둔다(API Gateway HTTP API 최대 대기 30초 이내, Req 17.2).
+      Timeout: 29
       MemorySize: 128
       Environment:
         Variables:
@@ -308,6 +336,10 @@ Resources:
           USE_MOCK_SEARCH: !Ref UseMockSearch
           # 비밀 "값"이 아니라 SSM 파라미터 "이름"만 주입한다 (Req 21.4).
           SERP_API_KEY_SSM_PARAM: !Ref SerpApiKeySsmParam
+          # SerpApi HTTP 타임아웃·선택 파라미터(country/hl). handler.py가 읽어 전달한다.
+          SERP_TIMEOUT_SECONDS: !Ref SerpTimeoutSeconds
+          SERP_COUNTRY: !Ref SerpCountry
+          SERP_HL: !Ref SerpHl
           # rate_limit.py 가 읽는 상한 환경변수.
           MONTHLY_CALL_LIMIT: !Ref MonthlyCallLimit
           IP_DAILY_LIMIT: !Ref IpDailyLimit

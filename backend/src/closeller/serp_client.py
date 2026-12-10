@@ -35,6 +35,8 @@ Search_Lambda 파이프라인에서 SerpApi Google Lens API(engine=google_lens)�
 """
 
 import json
+import socket
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any, Callable, Optional
@@ -43,11 +45,38 @@ __all__ = [
     "SERPAPI_ENDPOINT",
     "ENGINE_GOOGLE_LENS",
     "DEFAULT_TIMEOUT_SECONDS",
+    "SerpApiError",
+    "SerpRateLimitedError",
+    "SerpAuthError",
     "build_request_params",
     "parse_visual_matches",
     "search_visual_matches",
     "load_api_key_from_ssm",
 ]
+
+
+# ---------------------------------------------------------------------------
+# SerpApi 오류 전달용 예외(I/O 경계에서 발생). handler가 이를 안정적 오류 코드
+# (RATE_LIMITED / INTERNAL_ERROR / NO_RESULTS)로 매핑한다(Req 17.x).
+#
+# 공식 문서(https://serpapi.com/google-lens-api 및 SerpApi 일반 규약)에서 확인한
+# 동작만 반영한다(Req 8.5, 8.6):
+#   - HTTP 401: 잘못된 api_key → SerpAuthError.
+#   - HTTP 429: 요청 한도 초과 → SerpRateLimitedError.
+#   - 응답 JSON의 "error" 문자열 필드: 검색 처리 실패/결과 없음 계열 → SerpApiError.
+# 위 범위를 벗어나는 상태 코드/본문 형태는 추측하지 않고 일반 SerpApiError로 둔다
+# ("확인 필요": 다른 4xx/5xx의 세분화는 공식 문서로 확정되지 않았다).
+# ---------------------------------------------------------------------------
+class SerpApiError(Exception):
+    """SerpApi 응답이 오류를 나타낼 때 던지는 일반 예외(기본적으로 처리 실패)."""
+
+
+class SerpRateLimitedError(SerpApiError):
+    """SerpApi 요청 한도 초과(HTTP 429)."""
+
+
+class SerpAuthError(SerpApiError):
+    """SerpApi 인증 실패(HTTP 401, 잘못된 api_key)."""
 
 # SerpApi 검색 엔드포인트(공식). google_lens 포함 모든 엔진이 이 경로를 쓴다.
 SERPAPI_ENDPOINT: str = "https://serpapi.com/search"
@@ -125,11 +154,36 @@ def _default_http_get(url: str, *, timeout: float) -> dict:
     전까지는 네트워크를 건드리지 않는다. 🔒 실제 호출은 상위(handler)가 사용자
     승인 이후에만 수행해야 한다(Req 23.1). 단위 테스트는 이 기본 구현 대신 모킹한
     콜러블을 주입한다.
+
+    예외 변환(Req 17.2·17.4): urllib은 타임아웃을 여러 형태로 던진다.
+      - `socket.timeout`(= `TimeoutError`의 별칭, Python 3.10+) 또는
+      - `urllib.error.URLError(reason=socket.timeout/TimeoutError)`
+    이 둘을 모두 표준 `TimeoutError`로 올려 상위가 SEARCH_TIMEOUT(504)으로
+    매핑하게 한다. HTTP 상태 오류는 공식 문서로 확인된 401/429만 세분화한다.
+
+    🔒 보안(Req 21.4): 예외 메시지에 요청 `url`(api_key 쿼리 포함)을 담지 않는다.
+    상태 코드 등 비민감 정보만 사용한다.
     """
     request = urllib.request.Request(url, method="GET")
-    with urllib.request.urlopen(request, timeout=timeout) as resp:  # noqa: S310 - https 고정 엔드포인트
-        charset = resp.headers.get_content_charset() or "utf-8"
-        body = resp.read().decode(charset)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:  # noqa: S310 - https 고정 엔드포인트
+            charset = resp.headers.get_content_charset() or "utf-8"
+            body = resp.read().decode(charset)
+    except urllib.error.HTTPError as exc:
+        # 공식 문서로 확인된 상태만 세분화한다. 그 외는 일반 오류로 둔다("확인 필요").
+        status = exc.code
+        if status == 401:
+            raise SerpAuthError("SerpApi 인증 실패(401)") from exc
+        if status == 429:
+            raise SerpRateLimitedError("SerpApi 요청 한도 초과(429)") from exc
+        raise SerpApiError(f"SerpApi HTTP 오류({status})") from exc
+    except urllib.error.URLError as exc:
+        # URLError가 타임아웃(socket.timeout/TimeoutError)을 감싼 경우 → TimeoutError.
+        if isinstance(exc.reason, (socket.timeout, TimeoutError)):
+            raise TimeoutError("SerpApi 요청 시간 초과") from exc
+        raise
+    except socket.timeout as exc:  # 일부 환경에서 직접 올라오는 타임아웃
+        raise TimeoutError("SerpApi 요청 시간 초과") from exc
     return json.loads(body)
 
 
@@ -174,6 +228,13 @@ def search_visual_matches(
     )
     url = f"{endpoint}?{urllib.parse.urlencode(params)}"
     response = http_get(url, timeout=timeout)
+    # 공식 문서상 오류 응답은 본문에 "error" 문자열 필드를 담는다(Req 8.5). 이 경우
+    # visual_matches가 없으므로 결과 없음/처리 실패 계열(SerpApiError)로 올린다.
+    # 🔒 error 메시지 원문을 그대로 전파하지 않는다(민감정보/키 노출 방지, Req 21.4).
+    # "확인 필요": error 문자열의 세부 분류(결과 없음 vs 처리 실패)는 공식 문서로
+    # 확정되지 않아 일반 SerpApiError로 두고, 상위에서 NO_RESULTS로 매핑한다.
+    if isinstance(response, dict) and isinstance(response.get("error"), str):
+        raise SerpApiError("SerpApi가 오류 응답을 반환했습니다.")
     return parse_visual_matches(response)
 
 
