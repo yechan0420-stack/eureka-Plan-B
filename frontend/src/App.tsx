@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import About from './pages/About'
 import Archive from './pages/Archive'
 import Home from './pages/Home'
+import Project from './pages/Project'
 import Results from './pages/Results'
 import Search from './pages/Search'
 
@@ -21,6 +22,7 @@ function App() {
         <Route path="results" element={<Results />} />
         <Route path="archive" element={<Archive />} />
         <Route path="about" element={<About />} />
+        <Route path="project" element={<Project />} />
       </Route>
     </Routes>
   )
