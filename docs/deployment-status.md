@@ -114,3 +114,23 @@ sam deploy --stack-name closeller-mvp --region ap-southeast-2 --resolve-s3 \
   --parameter-overrides AllowedOrigin=https://main.dmcrfb1faombu.amplifyapp.com \
   UseMockSearch=false SerpTimeoutSeconds=25 SerpCountry=kr SerpHl=ko IpDailyLimit=1000000
 ```
+
+
+## 9. 검색 결과 필터링 배포 (2026-12-12)
+
+팀원 PR #1(커밋 `3991cae`, feat(search): 의류 검색 결과 필터링 및 매칭 정확도 개선)을
+main 머지 후 **배포 완료**했다.
+
+- **내용**: 결과 필터링 — 비상품 도메인(뉴스·위키·블로그·SNS 등) 제외, 구매 가능한
+  결과(쇼핑/중고 플랫폼·가격 있는 결과) 우선 정렬. 백엔드만 변경
+  (`normalize.py` 수정 + `product_filter.py` 신규 + 단위 테스트 2개).
+- **배포**: `sam deploy`(스택 `closeller-mvp`, ap-southeast-2) →
+  `Successfully created/updated stack`. SearchLambda UPDATE_COMPLETE.
+- **배포 시각(Search Lambda LastModified)**: 2026-12-12T14:30:45Z (UTC).
+- **배포 후 Lambda 확인**: Timeout 29, USE_MOCK_SEARCH "false", IP_DAILY_LIMIT "1000000".
+- **검증**: 배포 전 백엔드 pytest 217 통과, 프론트 npm test 144 통과, npm run build 성공.
+- 프론트엔드·template.yaml 변경은 없어 Amplify 재배포는 불필요.
+
+> 확인 시 주의: 검색 결과 캐시(Cache_Table, TTL 24시간)에 **이미 저장된 이미지**는
+> 배포 전 결과가 그대로 반환될 수 있다. 필터링 변경을 확인하려면 **새 사진**이나
+> **다르게 자른 크롭**(= 다른 이미지 해시)으로 검색해야 한다.
