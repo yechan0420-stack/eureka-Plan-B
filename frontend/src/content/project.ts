@@ -281,23 +281,32 @@ export const quality = {
 /* ========================================================================== */
 
 export interface TeamMember {
-  readonly name: TodoField
-  readonly role: TodoField
-  readonly contribution: TodoField
-  readonly learned: TodoField
+  /** 채워진 값은 문자열, 아직이면 TodoField("작성 필요"). */
+  readonly name: string | TodoField
+  readonly role: string | TodoField
+  readonly contribution: string | TodoField
+  readonly learned: string | TodoField
 }
 
-function emptyMember(): TeamMember {
-  return {
-    name: todo('팀원 이름'),
-    role: todo('맡은 역할'),
+/** 팀 프로젝트 기록(Notion) URL. 과제 요구 기록 페이지. */
+export const teamNotionUrl =
+  'https://app.notion.com/p/PlanB-43497f008d60808db22dc2bbc2e75353?source=copy_link'
+
+/** 팀원 카드. 이름·역할은 확정값, 기여·배운 점은 아직 "작성 필요". */
+export const team: readonly TeamMember[] = [
+  {
+    name: '김예찬',
+    role: '홈페이지 개설, 수정',
     contribution: todo('주요 기여(어떤 기능·작업을 했는지)'),
     learned: todo('이번 프로젝트에서 배운 점'),
-  }
-}
-
-/** 팀원 카드 틀. 인원 수에 맞춰 늘리거나 줄이고, 각 TODO를 채우세요. */
-export const team: readonly TeamMember[] = [emptyMember(), emptyMember()]
+  },
+  {
+    name: '송민준',
+    role: '홈페이지 개설, 수정',
+    contribution: todo('주요 기여(어떤 기능·작업을 했는지)'),
+    learned: todo('이번 프로젝트에서 배운 점'),
+  },
+]
 
 /* ========================================================================== */
 /* "작성 필요" 항목 모으기 (화면 하단 체크리스트·보고용)                      */

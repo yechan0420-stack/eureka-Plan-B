@@ -14,6 +14,7 @@ import {
   sections,
   sprintProcess,
   team,
+  teamNotionUrl,
   userFlow,
   type TodoField,
 } from '../content/project'
@@ -339,25 +340,37 @@ function Project() {
       {/* 7. 팀과 기여 */}
       <div className="flex flex-col gap-5">
         <SectionTitle id="team">7. 팀과 기여</SectionTitle>
+        <p className="text-sm text-text/60">
+          팀 프로젝트 기록:{' '}
+          <a
+            href={teamNotionUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="team-notion-link"
+            className="text-accent underline underline-offset-2"
+          >
+            Notion
+          </a>
+        </p>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {team.map((m, i) => (
             <div key={i} data-testid="team-card" className="flex flex-col gap-3 border border-surface bg-surface/20 p-5">
               <h3 className="text-sm font-bold uppercase tracking-tightest text-text/50">팀원 {i + 1}</h3>
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-text/40">이름</span>
-                <TodoBadge field={m.name} />
+                <Field value={m.name} />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-text/40">역할</span>
-                <TodoBadge field={m.role} />
+                <Field value={m.role} />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-text/40">기여</span>
-                <TodoBadge field={m.contribution} />
+                <Field value={m.contribution} />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-text/40">배운 점</span>
-                <TodoBadge field={m.learned} />
+                <Field value={m.learned} />
               </div>
             </div>
           ))}

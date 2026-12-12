@@ -7,6 +7,7 @@ inclusion: always
 ## 서비스
 - 이름: CLOSELLER. 패션 사진을 올리면 사진 속 옷과 같거나 비슷한 실제 판매 상품(신품, 중고)을 찾아 구매 링크를 보여주는 서비스.
 - 이 프로젝트는 팀 프로젝트이고, 서비스가 실제로 돌아가는 곳은 AWS다.
+- 팀 프로젝트 기록: https://app.notion.com/p/PlanB-43497f008d60808db22dc2bbc2e75353?source=copy_link
 
 ## 인프라 원칙
 - 호스팅, 백엔드, DB, 파일 저장은 모두 AWS에서 한다. Supabase와 Firebase는 쓰지 않는다.
