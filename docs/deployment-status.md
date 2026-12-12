@@ -43,6 +43,8 @@
 
 ## 4. 실제 배포 결과 (시드니, Mock 모드)
 
+> (초기 기록 — 현재는 `UseMockSearch=false` 실연동 운영 중. 섹션 6·8·9 참고.)
+
 스택 `closeller-mvp` / 리전 ap-southeast-2 / `UseMockSearch=true`
 
 생성된 자원:

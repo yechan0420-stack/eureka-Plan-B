@@ -98,6 +98,8 @@ Copy-Item .env.example .env
 | `SERP_HL` | SerpApi Google Lens `hl`(언어) 선택 파라미터(공식 문서 허용 값만) | `ko` |
 | `VITE_API_BASE_URL` | 프론트엔드가 호출할 백엔드 API 베이스 URL(배포 후 API Gateway 엔드포인트로 교체) | — |
 
+> ℹ️ `IP_DAILY_LIMIT` 기본값은 `5`지만, **현재 운영 배포에서는 `1000000`(사실상 무제한)으로 재정의**해 적용 중입니다. 발표·시연 때 같은 와이파이 사용자가 한 공인 IP로 묶여 일일 한도를 함께 소진하는 문제를 피하기 위함이며, 비용은 월간 상한(`MONTHLY_CALL_LIMIT=200`)이 보호합니다. 자세한 내용은 `docs/deployment-status.md` 섹션 8 참고.
+
 > 🔒 **보안**: API Key와 AWS 자격 증명은 코드·커밋·로그 어디에도 넣지 않습니다.
 > SerpApi Key는 AWS SSM Parameter Store(SecureString)에 보관하고, `.env`에는 그
 > 파라미터 **경로**(`SERP_API_KEY_SSM_PARAM`)만 지정합니다. 실제 Key 값은 어디에도 적지 않습니다.

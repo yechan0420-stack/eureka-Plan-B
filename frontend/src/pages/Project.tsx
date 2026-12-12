@@ -317,11 +317,11 @@ function Project() {
         <SectionTitle id="quality">6. 품질 근거</SectionTitle>
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col border border-surface bg-surface/20 px-5 py-4">
-            <span className="text-3xl font-bold text-accent">199</span>
+            <span className="text-3xl font-bold text-accent">217</span>
             <span className="text-xs uppercase tracking-tightest text-text/50">백엔드 테스트 통과</span>
           </div>
           <div className="flex flex-col border border-surface bg-surface/20 px-5 py-4">
-            <span className="text-3xl font-bold text-accent">137</span>
+            <span className="text-3xl font-bold text-accent">144</span>
             <span className="text-xs uppercase tracking-tightest text-text/50">프론트 테스트 통과</span>
           </div>
         </div>

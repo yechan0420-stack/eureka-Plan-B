@@ -264,9 +264,9 @@ export const sprintProcess = {
 /* ========================================================================== */
 
 export const quality = {
-  /** 실제 실행 결과(2026-12-11 기준). 숫자를 갱신하면 여기만 고친다. */
-  backendTests: '백엔드 pytest 199개 통과 (단위 + hypothesis 속성 기반 테스트)',
-  frontendTests: '프론트엔드 npm test 137개 통과',
+  /** 실제 실행 결과(2026-12-12 기준). 숫자를 갱신하면 여기만 고친다. */
+  backendTests: '백엔드 pytest 217개 통과 (단위 + hypothesis 속성 기반 테스트)',
+  frontendTests: '프론트엔드 npm test 144개 통과',
   propertyTesting:
     'hypothesis(백엔드)·fast-check(프론트) 기반 속성 테스트로 매직 바이트 검증, URL 정규화·중복 제거, 호출 제한, Match_Grade, 저장 검증 등의 불변식을 확인',
   rules: [
