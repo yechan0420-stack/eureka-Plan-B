@@ -56,10 +56,12 @@ Parameters:
     Default: 'false'
     Description: USE_MOCK_SEARCH 값. true면 외부 SerpApi 미호출·고정 MOCK 데이터 반환.
 
-  # 월간 전체 호출 상한(기본 200). rate_limit.py 가 MONTHLY_CALL_LIMIT 에서 읽는다 (Req 7.3).
+  # 월간 전체 호출 상한(기본 240). rate_limit.py 가 MONTHLY_CALL_LIMIT 에서 읽는다 (Req 7.3).
+  # SerpApi 무료 플랜 월 250회 바로 아래(240)로 두어, 발표·시연 다수 접속에 대비하되
+  # 무료 한도는 넘기지 않는다(10회 버퍼).
   MonthlyCallLimit:
     Type: Number
-    Default: 200
+    Default: 240
     MinValue: 1
     MaxValue: 1000000
     Description: 월간 전체 SerpApi 호출 상한 (환경변수 MONTHLY_CALL_LIMIT, Req 7.3).
