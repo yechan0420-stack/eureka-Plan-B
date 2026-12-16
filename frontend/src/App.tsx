@@ -1,9 +1,8 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import About from './pages/About'
 import Archive from './pages/Archive'
 import Home from './pages/Home'
-import Project from './pages/Project'
 import Results from './pages/Results'
 import Search from './pages/Search'
 
@@ -22,7 +21,8 @@ function App() {
         <Route path="results" element={<Results />} />
         <Route path="archive" element={<Archive />} />
         <Route path="about" element={<About />} />
-        <Route path="project" element={<Project />} />
+        {/* PROJECT 화면은 제거됨. 예전 /project 링크(노션 등)로 들어와도 빈 화면 대신 홈으로 보낸다. */}
+        <Route path="project" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   )

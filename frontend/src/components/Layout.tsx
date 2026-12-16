@@ -11,7 +11,6 @@ const navItems = [
   { to: '/results', label: 'Results' },
   { to: '/archive', label: 'Archive' },
   { to: '/about', label: 'About' },
-  { to: '/project', label: 'Project' },
 ] as const
 
 function Layout() {
